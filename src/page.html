@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>꼬마손 · 크레용으로 그려줘!</title>
+  <meta name="description" content="사진을 아이가 그린 듯한 크레용 그림으로 바꿔 보세요. 사진은 브라우저 안에서만 처리하고 PNG로 저장할 수 있어요.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cg transform='rotate(32 24 24)'%3E%3Cpath fill='%23f23b2d' d='M14 12 20 2h8l6 10v32H14z'/%3E%3Cpath fill='%23ffaaa4' d='M14 16h20v24H14z'/%3E%3Cpath stroke='%232c282a' stroke-width='3' d='M14 18h20M14 38h20'/%3E%3C/g%3E%3C/svg%3E">
+  <style>/*STYLES*/</style>
+</head>
+<body>
+  <svg id="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6C8 3 4 4 2 4v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-4-1-7 0-10 2Zm0 0v14"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></symbol>
+    <symbol id="image" viewBox="0 0 28 28"><path d="M24 13v9q0 3-3 3H6q-3 0-3-3V7q0-3 3-3h10M22 2v8m-4-4h8M4 21l5-5q2-2 4 0l3 3 3-3q1-1 3 1l2 2"/><circle cx="10" cy="10" r="1.7"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6M14 4h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 4v3"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+    <symbol id="again" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></symbol>
+    <symbol id="tune" viewBox="0 0 24 24"><path d="M2 7h4m6 0h10M2 17h10m6 0h4"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></symbol>
+    <symbol id="compare-icon" viewBox="0 0 24 24"><path d="M12 2v20M6 8l-4 4 4 4m12-8 4 4-4 4M2 12h6m8 0h6"/></symbol>
+  </svg>
+  <header>
+    <a href="#top" class="brand" aria-label="꼬마손 처음으로">
+      <canvas data-art="brand" width="58" height="62" aria-hidden="true"></canvas><span>꼬마손</span>
+    </a>
+    <nav aria-label="안내">
+      <button type="button" data-open="help"><svg class="icon"><use href="#book"/></svg>사용 방법</button>
+      <a class="outline" href="#skill"><svg class="icon"><use href="#down"/></svg>스킬 받기</a>
+    </nav>
+  </header>
+  <main>
+    <section id="top" aria-labelledby="title">
+      <div class="decor" aria-hidden="true">
+        <canvas data-art="sun" width="168" height="160"></canvas>
+        <canvas data-art="cloud" width="180" height="118"></canvas>
+        <canvas data-art="heart" width="90" height="83"></canvas>
+        <canvas data-art="stars" width="105" height="110"></canvas>
+        <canvas data-art="flowers" width="172" height="189"></canvas>
+        <canvas data-art="sticks" width="250" height="200"></canvas>
+      </div>
+      <div class="intro">
+        <h1 id="title"><span class="sr-only">크레용으로 그려줘!</span>
+          <canvas data-art="title" width="825" height="129" aria-hidden="true"></canvas>
+        </h1>
+        <p>인물부터 간식, 여행 풍경까지! <span id="intro-hint">아이가 그린 듯한 크레용 낙서로!</span></p>
+      </div>
+      <input hidden id="file" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/bmp,image/heic,image/heif,.heic,.heif" aria-label="사진 파일">
+      <div class="board">
+        <button type="button" class="print source" data-pick aria-label="원본 사진 바꾸기">
+          <span class="tape" aria-hidden="true"></span>
+          <span class="frame"><img id="original" alt="잔디밭에서 웃는 강아지"></span>
+          <span class="caption">원본 사진</span>
+        </button>
+        <canvas data-art="arrow" width="142" height="100" aria-hidden="true"></canvas>
+        <div class="print result">
+          <span class="tape" aria-hidden="true"></span>
+          <div id="scrub">
+            <button class="frame" id="zoom" type="button" aria-label="크레용 그림 크게 보고 설정 바꾸기" disabled>
+              <span id="output">
+                <canvas id="drawing" role="img" aria-label="크레용으로 변환한 그림"></canvas>
+                <span class="pending">쓱쓱 그리는 중…</span>
+              </span>
+              <svg class="icon fullscreen" aria-hidden="true"><use href="#expand"/></svg>
+            </button>
+          </div>
+          <div class="caption">
+            <button type="button" id="compare-open" data-compare aria-haspopup="dialog" aria-controls="compare" disabled>
+              <svg class="icon" aria-hidden="true"><use href="#compare-icon"/></svg>원본 비교
+            </button>
+            <button type="button" id="sample-reroll" disabled><svg class="icon"><use href="#again"/></svg>다시 그리기</button>
+          </div>
+        </div>
+      </div>
+      <div class="levels">
+        <div class="adjustment" id="style-control">
+          <label for="silliness">하찮음</label>
+          <button type="button" data-level="0" aria-label="하찮음 0%, 반듯하게" title="반듯하게" disabled>
+            <canvas data-art="neat" width="68" height="62" aria-hidden="true"></canvas>
+          </button>
+          <input type="range" id="silliness" name="silliness" min="0" max="100" value="50" aria-valuetext="50%" disabled>
+          <button type="button" data-level="100" aria-label="하찮음 100%, 아주 하찮게" title="아주 하찮게" disabled>
+            <canvas data-art="wonky" width="68" height="62" aria-hidden="true"></canvas>
+          </button>
+          <output for="silliness">50%</output>
+        </div>
+        <div class="adjustment colors">
+          <label for="colorfulness">색감</label>
+          <button type="button" data-color="0" aria-label="색감 0%, 기본 크레용 색" title="기본 크레용 색" disabled>
+            <canvas data-art="soft" width="68" height="62" aria-hidden="true"></canvas>
+          </button>
+          <input type="range" id="colorfulness" name="colorfulness" min="0" max="100" value="60" aria-valuetext="60%" disabled>
+          <button type="button" data-color="100" aria-label="색감 100%, 알록달록하게" title="알록달록하게" disabled>
+            <canvas data-art="vivid" width="68" height="62" aria-hidden="true"></canvas>
+          </button>
+          <output for="colorfulness">60%</output>
+        </div>
+      </div>
+      <div class="action-zone">
+        <div class="actions">
+          <button type="button" id="choose" class="painted" data-pick>
+            <canvas data-art="blue" width="296" height="84" aria-hidden="true"></canvas>
+            <svg class="icon" aria-hidden="true"><use href="#image"/></svg><span>내 사진 넣기</span>
+          </button>
+          <button type="button" id="save" class="painted" data-save hidden>
+            <canvas data-art="blue" width="296" height="84" aria-hidden="true"></canvas>
+            <svg class="icon" aria-hidden="true"><use href="#down"/></svg><span>그림 저장하기</span>
+          </button>
+        </div>
+        <p class="drop-note"><span>또는 사진을 여기로 끌어다 놓으세요</span><span>JPG · PNG · WebP 등 · 최대 25MB</span></p>
+        <div class="editing" hidden>
+          <button type="button" data-pick><svg class="icon"><use href="#image"/></svg>사진 바꾸기</button>
+          <button type="button" data-open="options"><svg class="icon"><use href="#tune"/></svg>그림 설정</button>
+          <button type="button" id="reroll"><svg class="icon"><use href="#again"/></svg>다시 그리기</button>
+        </div>
+        <p id="error" role="alert" hidden></p>
+        <p id="status" class="sr-only" role="status"></p>
+      </div>
+
+      <div class="examples" role="group" aria-label="예시 사진">
+        <span>다른 예시도 볼래? <canvas data-art="curl" width="68" height="41" aria-hidden="true"></canvas></span>
+        <div class="thumbs">
+          <button type="button" data-sample="dog" aria-label="강아지 예시" aria-pressed="true"><img src="__DOG__" alt="잔디밭에서 웃는 강아지"></button>
+          <button type="button" data-sample="cake" aria-label="딸기 케이크 예시" aria-pressed="false"><img src="__CAKE__" alt="딸기가 올라간 분홍 케이크"></button>
+          <button type="button" data-sample="portrait" aria-label="인물 예시" aria-pressed="false"><img src="__PORTRAIT__" alt="노란 스웨터를 입고 웃는 사람"></button>
+          <button type="button" data-sample="lake" aria-label="풍경 예시" aria-pressed="false"><img src="__LAKE__" alt="호수에 비친 산과 숲"></button>
+          <button type="button" data-sample="camera" aria-label="카메라 예시" aria-pressed="false"><img src="__CAMERA__" alt="노란 벽 앞의 필름 카메라"></button>
+          <button type="button" data-sample="cat" aria-label="고양이 예시" aria-pressed="false"><img src="__CAT__" alt="노란 줄무늬 아기 고양이"></button>
+          <button type="button" data-sample="house" aria-label="집 예시" aria-pressed="false"><img src="__HOUSE__" alt="파란 하늘 아래 빨간 집"></button>
+          <button type="button" data-sample="bird" aria-label="아기 오리 예시" aria-pressed="false"><img src="__BIRD__" alt="풀밭에 서 있는 노란 아기 오리"></button>
+        </div>
+      </div>
+      <p class="private"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg>사진은 이 기기 안에서만 처리돼요.</p>
+      <noscript>이 페이지에서 그림을 그리려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+    </section>
+
+    <section id="skill" aria-labelledby="skill-title">
+      <div class="skill-copy">
+        <h2 id="skill-title">꼬마손 스킬 받기</h2>
+        <p>내가 만드는 앱에도 이 화풍을 쓰고 싶다면<br>Codex에 꼬마손 스킬을 추가해 보세요.</p>
+        <p>하찮음을 높이면 강아지 머리가 커지고 발은 짧아져요. 색감을 올리면 같은 밑그림에 여러 색을 겹쳐 칠해요.</p>
+        <a class="outline" href="__ZIP__" data-weights="__WEIGHTS_RANGE__" data-saliency="__SALIENCY_RANGE__" data-sketch="__SKETCH_RANGE__" download="little-crayon.zip"><svg class="icon"><use href="#down"/></svg>스킬 다운로드<span>ZIP</span></a>
+        <button type="button" class="link" data-open="install">설치 방법</button>
+      </div>
+      <div class="memo">
+        <span class="tape"></span>
+        <p>이렇게 부탁해 보세요</p>
+        <blockquote><b>$little-crayon</b><br>이 케이크에 웃는 얼굴을 그려 줘.<br>하찮음은 90, 색감은 80으로!</blockquote>
+        <canvas data-art="love" width="45" height="44" aria-hidden="true"></canvas>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <span>꼬마손</span>
+    <!--HUB_MODEL-->
+    <button type="button" data-open="credits">사진·글꼴·AI 모델 출처</button>
+  </footer>
+
+  <dialog id="help" aria-labelledby="help-title">
+    <button type="button" class="close" aria-label="닫기" data-close><svg class="icon"><use href="#close"/></svg></button>
+    <h2 id="help-title">어떻게 그리나요?</h2>
+    <ol>
+      <li><b>사진을 골라요.</b> 사진을 끌어 놓거나 붙여 넣어도 돼요. JPG, PNG, WebP, BMP와 브라우저가 열 수 있는 AVIF, HEIC, HEIF를 지원해요.</li>
+      <li><b>AI 낙서를 즐겨요.</b> 음식과 물건은 눈에 띄는 모양을 따라 그리고, 인물과 풍경은 배경까지 담아요. 강아지, 고양이, 새는 발과 꼬리까지 상상해서 그려요.</li>
+      <li><b>하찮음을 조절해요.</b> 그림이나 하찮음 막대를 좌우로 밀어 보세요. 왼쪽은 반듯하게, 오른쪽은 삐뚤빼뚤하게 그려요.</li>
+      <li><b>원본 비교</b>를 누르고 파란 선을 밀어 사진과 그림을 비교해 보세요. AI 낙서에서는 오른쪽 그림의 하찮음을 바꾸거나, <b>하찮음 비교</b>를 눌러 두 강도를 비교할 수 있어요.</li>
+      <li><b>색을 더해요.</b> 색감은 60%로 시작해요. 왼쪽 무지개를 누르면 기본 크레용 색으로, 오른쪽을 누르면 가장 알록달록하게 칠해요. 밑그림은 그대로예요.</li>
+      <li><b>다시 그리기</b>를 누르면 같은 사진에서도 다른 그림이 나와요. 마음에 드는 그림은 먼저 저장해 주세요.</li>
+      <li><b>그림을 눌러 바꿔요.</b> 빠진 부분이 있다면 ‘그릴 대상’에서 ‘사진 전체’를 고르세요. 주인공을 찾으면 배경을 빼거나 ‘웃는 얼굴’을 그릴 수도 있어요.</li>
+      <li><b>그림 저장하기</b>를 누르면 PNG 파일로 받아요. 그림의 긴 쪽은 최대 1,600픽셀이에요. 투명한 부분은 종이색으로 채워요.</li>
+    </ol>
+    <p class="note">사진은 서버로 보내지 않아요. 새로고침하면 작업이 사라지니 먼저 저장해 주세요.</p>
+    <button type="button" class="solid" data-close>알겠어요</button>
+  </dialog>
+  <dialog id="install" aria-labelledby="install-title">
+    <button type="button" class="close" aria-label="닫기" data-close><svg class="icon"><use href="#close"/></svg></button>
+    <h2 id="install-title">스킬 설치 방법</h2>
+    <ol>
+      <li>다운로드한 ZIP 파일의 압축을 풀어요.</li>
+      <li>프로젝트의 <code>.agents/skills/</code> 안에 <code>little-crayon</code> 폴더를 통째로 넣어요. 폴더 안에 <code>SKILL.md</code> 파일이 바로 보여야 해요.</li>
+      <li>Codex에서 프로젝트를 다시 열고 <code>$little-crayon</code>을 불러 사진이나 웹앱에 크레용 화풍을 적용해 보세요.</li>
+    </ol>
+    <p class="note">사진만 바꾸려면 이 페이지에서 바로 그릴 수 있어요. Codex를 통한 작업에는 사용 중인 서비스의 요금과 데이터 처리 방식이 적용돼요.</p>
+    <button type="button" class="solid" data-close>알겠어요</button>
+  </dialog>
+  <dialog id="credits" aria-labelledby="credits-title">
+    <button type="button" class="close" aria-label="닫기" data-close><svg class="icon"><use href="#close"/></svg></button>
+    <h2 id="credits-title">사진·글꼴·AI 모델 출처</h2>
+    <p>예시 사진은 Pexels에서 가져왔어요.</p>
+    <ul class="credits">
+      <li>강아지 · Karen F (12778035)</li><li>고양이 · Yavuz Eren Güngör (34147117)</li>
+      <li>아기 오리 · Pixabay (432989)</li>
+      <li>집 · Trygve Finkelsen (2893177)</li><li>딸기 케이크 · René Roa (18160775)</li>
+      <li>인물 · Anna Shvets (5325837)</li><li>카메라 · Fortal Fototeca (12447600)</li>
+      <li>호수 · Francesco Ungaro (1525057)</li>
+    </ul>
+    <details><summary>개구쟁이 글꼴 이용 조건</summary><pre>__GAEGU_OFL__</pre></details>
+    <details><summary>주아체 이용 조건</summary><pre>__JUA_OFL__</pre></details>
+    <details><summary>꼬마손 스케치 생성 모델</summary><pre>__SKETCH_NOTE__</pre></details>
+    <details><summary>DeepLab v3와 U²-NetP 모델 이용 조건</summary><pre>__MODEL_LICENSE__</pre></details>
+    <button type="button" class="solid" data-close>닫기</button>
+  </dialog>
+
+  <dialog id="compare" aria-label="그림 비교" aria-describedby="compare-tip">
+    <button type="button" class="close" aria-label="비교 닫기" data-close><svg class="icon"><use href="#close"/></svg></button>
+    <div class="compare-modes" role="group" aria-label="비교 방식">
+      <button type="button" id="against-photo" aria-pressed="true">원본 비교</button>
+      <button type="button" id="against-level" aria-pressed="false">하찮음 비교</button>
+    </div>
+    <p id="compare-tip">그림 위의 파란 선을 좌우로 밀어 보세요.</p>
+    <div class="compare-levels">
+      <span id="photo-name">원본 사진</span>
+      <label id="left-level"><canvas data-art="neat" width="68" height="62" aria-hidden="true"></canvas>
+        <select id="compare-left" aria-label="왼쪽 하찮음"></select>
+      </label>
+      <label id="right-level"><span id="strength-name">하찮음</span>
+        <select id="compare-right" aria-label="오른쪽 하찮음"></select>
+        <canvas id="right-face" data-art="wonky" width="68" height="62" aria-hidden="true"></canvas>
+      </label>
+      <span id="picture-name">크레용 그림</span>
+    </div>
+    <div id="comparison" aria-busy="true">
+      <canvas id="right-picture" aria-hidden="true"></canvas>
+      <canvas id="left-picture" aria-hidden="true"></canvas>
+      <span id="divider" aria-hidden="true"><svg class="icon"><use href="#compare-icon"/></svg></span>
+      <input type="range" min="0" max="100" value="50" id="split" aria-label="비교선 위치" aria-describedby="compare-tip">
+      <span id="compare-status" role="status"></span>
+    </div>
+    <div class="compare-actions">
+      <button type="button" class="outline" id="apply-left"></button>
+      <button type="button" class="outline" id="apply-right"></button>
+    </div>
+  </dialog>
+  <dialog id="options" aria-labelledby="options-title">
+    <button type="button" class="close" aria-label="닫기" data-close><svg class="icon"><use href="#close"/></svg></button>
+    <div class="options-heading">
+      <h2 id="options-title">그림 설정</h2>
+      <button type="button" data-compare aria-haspopup="dialog" aria-controls="compare" disabled><svg class="icon" aria-hidden="true"><use href="#compare-icon"/></svg>원본 비교</button>
+    </div>
+    <div id="recognition">
+      <span role="status"></span>
+      <label id="subject-choice" hidden>그릴 대상
+        <select id="subject">
+          <option value="auto">자동</option>
+          <option value="scene">사진 전체</option>
+          <option value="object">주인공 윤곽</option>
+          <option value="smile">웃는 얼굴</option>
+          <option value="dog">강아지</option>
+          <option value="cat">고양이</option>
+          <option value="bird">새</option>
+        </select>
+      </label>
+      <small></small>
+    </div>
+    <div class="large-view"><canvas id="preview" aria-label="그림 미리보기"></canvas></div>
+    <fieldset>
+      <legend class="sr-only">그리는 방법</legend>
+      <label id="imagine-mode"><input type="radio" name="mode" value="imagine"><span>AI 낙서</span></label>
+      <label><input type="radio" name="mode" value="picture" checked><span>사진대로</span></label>
+      <label id="focus-mode" hidden><input type="radio" name="mode" value="focus"><span>주인공만</span></label>
+      <label><input type="radio" name="mode" value="dog"><span>강아지</span></label>
+      <label><input type="radio" name="mode" value="cat"><span>고양이</span></label>
+    </fieldset>
+    <p class="hint" id="sketch-hint" hidden></p>
+    <p class="hint" id="portrait-hint">사진의 색과 눈·코 위치를 참고해 동물 도안에 맞춰 그려요.</p>
+    <div class="adjustment" id="style-options" hidden>
+      <label for="silliness-options">하찮음</label>
+      <input id="silliness-options" name="silliness" type="range" min="0" max="100" value="50" aria-valuetext="50%">
+      <output for="silliness-options">50%</output>
+    </div>
+    <div class="adjustment colors">
+      <label for="colorfulness-options">색감</label>
+      <input id="colorfulness-options" name="colorfulness" type="range" min="0" max="100" value="60" aria-valuetext="60%">
+      <output for="colorfulness-options">60%</output>
+    </div>
+    <label class="range" hidden><span>단순하게</span><input type="range" min="0" max="100" value="45" id="detail" aria-label="세밀함"><span>세밀하게</span></label>
+    <div class="extras">
+      <label><input id="decorate" type="checkbox" checked>주변에 낙서 그리기</label>
+      <button type="button" id="again-button"><svg class="icon"><use href="#again"/></svg>다시 그리기</button>
+    </div>
+    <button type="button" class="solid" data-save><svg class="icon"><use href="#down"/></svg>그림 저장하기</button>
+  </dialog>
+  <div id="drag" hidden><span>여기에 사진을 놓아 주세요!</span></div>
+  <script>/*RENDERER*/</script>
+  <script>/*SUBJECT*/</script>
+  <script>/*SKETCH*/</script>
+  <script>/*IMAGINE*/</script>
+  <script>/*ART*/</script>
+  <script>/*COMPARE*/</script>
+  <script>/*APP*/</script>
+</body>
+</html>

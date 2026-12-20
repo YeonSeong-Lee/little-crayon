@@ -1,0 +1,24 @@
+---
+title: 꼬마손 · Little Crayon
+emoji: 🖍️
+colorFrom: yellow
+colorTo: blue
+sdk: static
+app_file: index.html
+short_description: 사진을 브라우저에서 귀여운 크레용 낙서로 바꿔요.
+models:
+  - {{repo}}
+tags:
+  - webgpu
+  - image-to-image
+  - javascript
+  - crayon
+---
+
+# 꼬마손 · Little Crayon
+
+사진 한 장을 넣고 **원본 비교**를 눌러 보세요. 파란 선을 밀면 왼쪽 원본 사진과 오른쪽 크레용 그림이 얼마나 닮았는지 볼 수 있어요. 오른쪽 그림의 강도를 바꾸거나 **하찮음 비교**에서 두 강도를 골라 보세요. 마음에 드는 강도를 적용하고 색감을 조절한 뒤 PNG로 저장하세요.
+
+이 정적 데모는 인식 모델과 생성 모델을 HTML 안에 담았습니다. 사진은 브라우저에서만 처리합니다. 웹페이지를 내려받은 뒤에는 인터넷 없이도 그림을 그릴 수 있습니다.
+
+[모델과 사용법](https://huggingface.co/{{repo}}) · [오프라인용 HTML 받기](https://huggingface.co/spaces/{{repo}}/resolve/main/index.html?download=true)

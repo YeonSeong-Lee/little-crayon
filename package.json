@@ -1,0 +1,14 @@
+{
+  "name": "little-crayon",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node tests/silliness.cjs && node tests/offline.cjs",
+    "test:silliness": "node tests/silliness.cjs",
+    "test:webgpu": "node tests/webgpu.cjs",
+    "render": "node .agents/skills/little-crayon/scripts/render.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

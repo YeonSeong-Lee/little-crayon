@@ -1,0 +1,12 @@
+MediaPipe Image Segmenter · DeepLab-v3
+Author: MediaPipe / Google
+Upstream: https://storage.googleapis.com/mediapipe-models/image_segmenter/deeplab_v3/float32/1/deeplab_v3.tflite
+Model card: https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-DeepLab-V3
+Upstream SHA-256: ff36e24d40547fe9e645e2f4e8745d1876d6e38b332d39a82f0bf0f5d1d561b3
+License: Apache License 2.0 (Apache-2.0.txt)
+
+Modified for Little Crayon. The local deeplab.bin contains this model's graph and
+weights, repacked with per-output-channel int8 kernels and float32 scales and
+biases. Broadcast and final resize are implemented in subject.js. No retraining.
+The input is 257 x 257 RGB normalized to [-1, 1]. Labels follow Pascal VOC.
+This model can miss small features and cannot label arbitrary objects.

@@ -1,0 +1,4 @@
+interface:
+  display_name: "꼬마손 크레용"
+  short_description: "하찮음과 색감을 조절해 어떤 사진이든 삐뚤빼뚤한 크레용 낙서로 그려요"
+  default_prompt: "$little-crayon으로 이 사진을 하찮음 70, 색감 85로 그려 줘."

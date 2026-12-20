@@ -1,0 +1,16 @@
+U²-NetP · Small U²-Net for salient object detection
+Xuebin Qin, Zichen Zhang, Chenyang Huang, Masood Dehghan, Osmar R. Zaiane,
+Martin Jagersand. U²-Net: Going Deeper with Nested U-Structure for Salient
+Object Detection. Pattern Recognition, 2020.
+Upstream: https://github.com/xuebinqin/U-2-Net
+ONNX distribution: https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx
+Upstream ONNX SHA-256: 309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8
+License: Apache License 2.0 (Apache-2.0.txt)
+
+Modified for Little Crayon. saliency.bin retains the native-resolution side1
+prediction in place of the final multi-scale fusion. tools/pack_saliency.py
+packs its graph, float32 biases and signed int8 cube-root coefficients with
+one float32 scale per output. The local JS and WebGPU engines reconstruct the
+weights in float32 and run at 160 or 256 pixels square. No retraining.
+The mask estimates visual salience. It cannot name a subject and can include
+background, omit thin details or miss subjects in crowded or very dark images.
