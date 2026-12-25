@@ -2,7 +2,7 @@
 // This factory is shared by the file:// page worker and the offline skill.
 function LittleImagine() {
   const painter=LittleCrayon()
-  const {sample,portrait,features,subjectMask,simplify,palette,pigment,contours}=painter.photo
+  const {sample,portrait,features,closeup,subjectMask,simplify,palette,pigment,contours}=painter.photo
   const {roundLoop,brush,tones}=painter
   const limit=(x,min=-1,max=1)=>Math.max(min,Math.min(max,x))
   const mix=(a,b,t)=>a+(b-a)*t
@@ -590,13 +590,14 @@ function LittleImagine() {
     ctx.restore()
   }
 
-  async function draw(canvas,image,settings,weights) {
-    const {analysis,seed=739,detail=45,decorate=true,silliness=50}=settings
+  async function draw(canvas,photo,settings,weights) {
+    const {seed=739,detail=45,decorate=true,silliness=50}=settings
     const colorfulness=limit(+(settings.colorfulness ?? 60) || 0,0,100)
     const ctx=canvas.getContext('2d',{willReadFrequently:true})
     const target=settings.subject || 'auto'
     const subject=({dog:12,cat:8,bird:3,scene:0})[target] ??
-      (target==='auto' && analysis?.full ? 0 : analysis?.subject)
+      (target==='auto' && settings.analysis?.full ? 0 : settings.analysis?.subject)
+    const [image,analysis]=subject ? closeup(photo,settings.analysis) : [photo,settings.analysis]
     const animal=[3,8,12].includes(subject) && target!=='object' && target!=='smile'
     const info=animal ? animalInput(image,analysis,detail,seed,subject) :
       sceneInput(image,analysis,detail,Boolean(subject))

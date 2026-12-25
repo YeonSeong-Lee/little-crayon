@@ -36,7 +36,7 @@ inference: false
 | --- | --- | --- |
 | 꼬마손 KCF2 | [sketch.bin](./assets/sketch.bin) · 322,588 B | 동물 전신과 일반 윤곽 생성, 선 굵기와 색칠 폭 등 예측 |
 | MediaPipe DeepLab v3 | [deeplab.bin](./assets/deeplab.bin) · 753,596 B | 사람, 동물 등 주요 대상 인식 |
-| U²-NetP | [saliency.bin](./assets/saliency.bin) · 1,156,064 B | 종류를 모르는 피사체의 눈에 띄는 영역 추정 |
+| U²-NetP | [saliency.bin](./assets/saliency.bin) · 1,156,064 B | 종류와 관계없이 눈에 띄는 피사체의 윤곽 추정 |
 
 가중치는 브라우저용 전용 바이너리에 int8로 저장합니다. 파일과 함께 제공하는 JavaScript가 float32로 추론합니다. 지원 기기에서 WebGPU를 먼저 시도하고, 사용할 수 없으면 CPU에서 실행합니다. 생성기를 실행할 수 없는 경우 기본 크레용 그림을 제공합니다.
 

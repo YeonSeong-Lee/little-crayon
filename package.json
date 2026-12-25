@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "build": "node build.mjs",
-    "test": "node tests/silliness.cjs && node tests/offline.cjs",
+    "test": "node tests/subject.cjs && node tests/silliness.cjs && node tests/offline.cjs",
+    "test:subject": "node tests/subject.cjs",
     "test:silliness": "node tests/silliness.cjs",
     "test:webgpu": "node tests/webgpu.cjs",
     "render": "node .agents/skills/little-crayon/scripts/render.cjs"

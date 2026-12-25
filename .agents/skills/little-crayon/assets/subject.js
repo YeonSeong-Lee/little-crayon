@@ -392,26 +392,62 @@ function LittleSubject() {
 
   // Class 21 means a foreground with no assigned name. A low-contrast or
   // nearly empty prediction must never erase a landscape or a group photo.
+  // Judge the mask by its average certainty more than by its size: a lighthouse
+  // filling 2% of the frame is as much a subject as a cake filling 40%.
   function foreground(probability,side,source) {
     const n=side*side, labels=new Uint8Array(n), confidence=new Uint8Array(n)
-    let count=0, solid=0, clear=0, border=0, peak=0
+    const edge=Math.round(side*.012)
+    let count=0, total=0, clear=0, peak=0, left=false, right=false
     for(let i=0;i<n;i++) {
       const p=probability[i]
       peak=Math.max(peak,p)
       confidence[i]=Math.round(Math.abs(2*p-1)*255)
       if(p<.1) clear++
-      if(p>.86) solid++
       if(p<.5) continue
       labels[i]=21
       count++
-      if(i<side || i>=n-side || i%side===0 || i%side===side-1) border++
+      total+=p
+      if(i%side<edge) left=true
+      if(i%side>=side-edge) right=true
     }
-    const coverage=count/n
+    const coverage=count/n, certainty=total/Math.max(1,count)
     const alpha=source==='alpha'
     if(alpha ? coverage<.003 || coverage>.97 :
-      peak<.91 || coverage<.012 || coverage>.87 || solid<count*.47 || clear<n*.09) return null
-    const full=!alpha && (coverage<.038 || coverage>.76 || solid<count*.64 || border>side*.88)
+      peak<.85 || coverage<.008 || coverage>.87 || certainty<.7 || clear<n*.09) return null
+    // Ridges, shorelines and fields run off both sides of the photo. Objects
+    // rarely do. The outline of a mere speck is too coarse to enlarge.
+    const full=!alpha && (certainty<.8 || coverage<.016 || coverage>.8 || left && right)
     return {side,labels,confidence,subject:21,coverage,full,source}
+  }
+
+  // DeepLab knows names and U²-NetP knows outlines. A clearly named animal goes
+  // straight to the animal generator and a large person keeps the composition,
+  // so neither needs the second model.
+  function settled({subject,full,coverage}) {
+    return subject===15 ? coverage>=.12 : [3,8,12].includes(subject) && !full
+  }
+
+  // Keep the finer outline, and the name too if both models mean the same thing.
+  function combine(known,found) {
+    if(!found || !known.subject) return found || known
+    const {side,labels}=found
+    const inside=new Uint32Array(21)
+    let count=0
+    for(let i=0;i<labels.length;i++) {
+      if(!labels[i]) continue
+      const x=Math.floor((i%side+.5)*known.side/side)
+      const y=Math.floor((Math.floor(i/side)+.5)*known.side/side)
+      inside[known.labels[y*known.side+x]]++
+      count++
+    }
+    const {subject}=known
+    // A person who belongs to the subject still keeps the whole composition.
+    const posed=subject===15 && inside[15]/labels.length>known.coverage*.4
+    if(found.full || inside[15]>count*.2 || posed) return known
+    const named=inside[subject]
+    const others=count-named-inside[0]-inside[11]
+    if(subject===15 || named<count*.5 || others>count*.2) return found
+    return {...found,subject,labels:labels.map(v=>v && subject)}
   }
 
   function alphaMask(image) {
@@ -428,19 +464,28 @@ function LittleSubject() {
   }
 
   async function findForeground(image,buffer,hardware) {
-    // CPU inference stays in the worker. Reduce only the mask resolution.
-    for(const side of hardware?[256,160]:[160]) {
-      const model=decode(buffer,side)
-      const input=prepareSaliency(image,side)
-      let logits
-      if(side===256) {
-        try { logits=await gpu(model,input) } catch { continue }
-      } else logits=cpu(model,input)
+    async function look(side,run,backend) {
+      const logits=await run(decode(buffer,side),prepareSaliency(image,side))
       const probability=new Float32Array(side*side)
-      for(let i=0;i<probability.length;i++) probability[i]=1/(1+Math.exp(-logits[i*4]))
+      let peak=0
+      for(let i=0;i<probability.length;i++) {
+        probability[i]=1/(1+Math.exp(-logits[i*4]))
+        peak=Math.max(peak,probability[i])
+      }
       const result=foreground(probability,side,'saliency')
-      return result && {...result,backend:side===256?'webgpu':'cpu'}
+      return {peak,result:result && {...result,backend}}
     }
+    if(hardware) {
+      try { return (await look(256,gpu,'webgpu')).result } catch { /* Try the CPU. */ }
+    }
+    // CPU inference stays in the worker. Start with a small mask. Take a closer
+    // look only if something is there but unclear, and only on a device fast
+    // enough to finish well before the page falls back to the plain drawing.
+    const start=performance.now()
+    const first=await look(160,cpu,'cpu')
+    if(first.result && !first.result.full || first.peak<.3 || performance.now()-start>4000) return first.result
+    try { return (await look(224,cpu,'cpu')).result || first.result }
+    catch { return first.result }
   }
 
   async function analyze(image,buffer,saliency) {
@@ -455,14 +500,13 @@ function LittleSubject() {
     }
     if (!logits) logits=cpu(model,rgb)
     const known={...segment(logits),backend}
-    if(!saliency || known.subject) return known
+    if(!saliency || settled(known)) return known
     const alpha=alphaMask(image)
-    if(alpha) return {...alpha,backend}
+    if(alpha) return combine(known,{...alpha,backend})
     try {
-      const found=await findForeground(image,saliency,backend==='webgpu')
-      if(found) return found
-    } catch { /* Keep drawing the full scene if the optional model fails. */ }
+      return combine(known,await findForeground(image,saliency,backend==='webgpu'))
+    } catch { /* Keep the first result if the optional model fails. */ }
     return known
   }
-  return {analyze,decode,prepare,prepareSaliency,cpu,gpu,segment}
+  return {analyze,decode,prepare,prepareSaliency,cpu,gpu,segment,foreground,settled,combine}
 }
