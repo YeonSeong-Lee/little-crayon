@@ -179,6 +179,7 @@ async function decoratePage() {
       wobble=.24
     } else if(kind==='soft' || kind==='vivid') {
       const [outer,middle,inner]=kind==='soft' ? ['#cf9483','#efcb7b','#89adc6'] : [red,yellow,blue]
+      ctx.translate(2,3);ctx.scale(.94,.94)
       stroke('M6 46 C6 5 61 3 62 45',outer,8.8)
       stroke('M15 46 C15 16 51 14 53 46',middle,8.5)
       stroke('M24 46 C24 29 43 26 44 46',inner,8)
@@ -198,6 +199,7 @@ async function decoratePage() {
       grain=.62
       wobble=wonky ? .48 : .22
     } else if(kind==='blue') {
+      ctx.translate(3,3);ctx.scale(.98,.95)
       const d='M42 6 Q135 3 248 7 Q287 6 289 39 Q292 74 252 77 Q174 79 44 77 Q6 78 7 41 Q8 9 42 6Z'
       colorIn(d,'#2063de',[0,0,296,84],-.29,7,.95)
       stroke(d,'#1f61df',5)
