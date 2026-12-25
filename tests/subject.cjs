@@ -36,6 +36,11 @@ assert.equal(mask([0,.4,1,.3]).full,true,'A ridge crossing the photo is scenery'
 assert.equal(mask([0,.4,.6,.3]).full,false,'Touching one side is fine')
 assert.equal(mask([0,0,0,0],.4),null,'An empty landscape has no subject')
 
+// One stray pixel at each side is not a ridge.
+const stray=new Float32Array(side*side).map((_,i)=>inside(centre,(i%side+.5)/side,(Math.floor(i/side)+.5)/side) ? .95 : .01)
+stray[70*side]=stray[90*side-1]=.51
+assert.equal(foreground(stray,side,'saliency').full,false,'Stray edge pixels keep the object')
+
 const none=semantic(0,[],true), object=mask(centre)
 assert.equal(combine(none,object),object)
 assert.equal(combine(none,null),none)
@@ -53,6 +58,12 @@ assert.equal(combine(chair,mask(centre,.75)),chair,'A doubtful mask must not rep
 // People keep the whole composition unless the subject is something else.
 const holding=semantic(12,[[12,centre],[15,[.3,.3,.15,.4]]],true)
 assert.equal(combine(holding,object),holding)
+const beside=semantic(12,[[12,centre],[15,[.75,.2,.2,.6]]],true)
+assert.equal(combine(beside,object).full,true,'The owner next to a dog must not disappear')
+for(const outline of [object,mask([.3,.3,.65,.4])]) {
+  assert.equal(combine(semantic(12,[[12,centre],[8,[.72,.3,.23,.4]]],true),outline).full,true,'A dog and a cat stay together')
+}
+assert.equal(combine(semantic(9,[[9,centre],[12,[.75,.4,.2,.2]]]),object).full,true,'A dog beside a chair stays')
 const posing=semantic(15,[[15,[.5,.5,.12,.12]]],true)
 assert.equal(combine(posing,object),posing)
 const passerby=semantic(15,[[15,[.8,.6,.12,.3]]],true)

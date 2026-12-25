@@ -419,13 +419,39 @@ function LittleImagine() {
     return {...info,kind:temperament(info,isolate ? analysis?.subject : 0),focal:landmark({...info,shapes:order},mask)}
   }
 
+  // The largest group of touching pixels.
+  function largest(indices,w) {
+    const rest=new Set(indices)
+    let best=[]
+    for(const start of indices) {
+      if(!rest.delete(start)) continue
+      const group=[start]
+      for(let k=0;k<group.length;k++) {
+        const i=group[k], x=i%w
+        for(const j of [i-w,i+w,x ? i-1 : -1,x<w-1 ? i+1 : -1]) if(rest.delete(j)) group.push(j)
+      }
+      if(group.length>best.length) best=group
+    }
+    return best
+  }
+
   // The part a child would remember: a lens, a strawberry, a person's head.
   // Look for a compact island whose color stands out from the whole picture.
   function landmark(info,mask) {
     const {w,h,box,shapes,colors,grid}=info
     if(info.person && mask) {
-      const cut=mask.y0+Math.min(mask.y1-mask.y0,(mask.x1-mask.x0)*1.1)*.42
-      const head=mask.indices.filter(i=>i/w<cut)
+      // One head, never the gap between two people. Look higher up while
+      // shoulders still join what is below the cut into something wide.
+      const body=largest(mask.indices,w)
+      const [x,y,dx,dy]=bounds(body.map(i=>[i%w,Math.floor(i/w)]))
+      let head=[]
+      for(const part of [.42,.32,.22,.14]) {
+        const above=largest(body.filter(i=>i/w<y+Math.min(dy,dx*1.1)*part),w)
+        if(!above.length) break
+        head=above
+        const [,,a,b]=bounds(head.map(i=>[i%w,Math.floor(i/w)]))
+        if(a<b*1.6) break
+      }
       if(head.length) return {x:head.reduce((v,i)=>v+i%w,0)/head.length,
         y:head.reduce((v,i)=>v+Math.floor(i/w),0)/head.length,r:Math.sqrt(head.length/Math.PI)}
     }
@@ -454,12 +480,13 @@ function LittleImagine() {
     vehicle:{w:.84, h:1.1, base:1,  lean:.6, round:1, grow:[.2,.7]},
     thin:   {w:1,   h:.94, base:1,  lean:1.4,round:0, grow:[.06,.18]},
     plant:  {w:1.04,h:.94, base:.8, lean:1,  round:.6,grow:[.2,.82]},
-    person: {w:1,   h:1,   base:1,  lean:0,  round:0, grow:[.2,.4]},
+    person: {w:1,   h:1,   base:1,  lean:.6, round:0, grow:[.2,.4]},
     scene:  {w:1,   h:1,   base:1,  lean:0,  round:0, grow:[.2,.7]}
   }
   function temperament(info,subject) {
     const [,,bw,bh]=info.box
-    if(!info.isolated) return info.person ? 'person' : 'scene'
+    if(info.person) return 'person'
+    if(!info.isolated) return 'scene'
     if(subject===16) return 'plant'
     let area=0
     for(const ring of info.outline) for(let i=0;i<ring.length;i++) {
@@ -488,7 +515,9 @@ function LittleImagine() {
     const squash=(cute+silly*.5)*limit(long,.2,1)
     const wide=1+(nature.w-1)*squash, high=1+(nature.h-1)*squash
     const steady=nature.base===1
-    const crown=1+silly*(steady ? .06 : .24), foot=1+(nature.base-1)*cute-silly*(steady ? .08 : .38)
+    // Stretching the top would enlarge a face well past its limit.
+    const sag=person ? 0 : .36
+    const crown=1+silly*(person ? 0 : steady ? .06 : .24), foot=1+(nature.base-1)*cute-silly*(steady ? .08 : .38)
     const lean=side*size*nature.lean*(.1*cute+.14*silly)
     return (x,y)=>{
       const near=Math.max(0,1-((x-focal.x)**2+(y-focal.y)**2)/reach**2)**2*swell
@@ -500,7 +529,7 @@ function LittleImagine() {
         return [x+wave*Math.sin(v*5.2+phase),y+wave*Math.sin((x-left)/bw*5.7+phase*2)]
       }
       return [center+(x-center)*wide*mix(crown,foot,v*v*(3-2*v))+lean*(.5-v+.35*Math.sin(v*Math.PI)),
-        top+(y-top+silly*bh*.36*v*(1-v))*high]
+        top+(y-top+silly*bh*sag*v*(1-v))*high]
     }
   }
 
@@ -743,5 +772,5 @@ function LittleImagine() {
     }
     return painter.paint(canvas,image,settings)
   }
-  return {draw,render,caricature,temperament,soften}
+  return {draw,render,caricature,temperament,soften,landmark}
 }

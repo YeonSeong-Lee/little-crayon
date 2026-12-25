@@ -397,7 +397,7 @@ function LittleSubject() {
   function foreground(probability,side,source) {
     const n=side*side, labels=new Uint8Array(n), confidence=new Uint8Array(n)
     const edge=Math.round(side*.012)
-    let count=0, total=0, clear=0, peak=0, left=false, right=false
+    let count=0, total=0, clear=0, peak=0, left=0, right=0
     for(let i=0;i<n;i++) {
       const p=probability[i]
       peak=Math.max(peak,p)
@@ -407,16 +407,18 @@ function LittleSubject() {
       labels[i]=21
       count++
       total+=p
-      if(i%side<edge) left=true
-      if(i%side>=side-edge) right=true
+      if(i%side<edge) left++
+      if(i%side>=side-edge) right++
     }
     const coverage=count/n, certainty=total/Math.max(1,count)
     const alpha=source==='alpha'
     if(alpha ? coverage<.003 || coverage>.97 :
       peak<.85 || coverage<.008 || coverage>.87 || certainty<.7 || clear<n*.09) return null
     // Ridges, shorelines and fields run off both sides of the photo. Objects
-    // rarely do. The outline of a mere speck is too coarse to enlarge.
-    const full=!alpha && (certainty<.8 || coverage<.016 || coverage>.8 || left && right)
+    // rarely do; a few stray pixels do not count. The outline of a mere
+    // speck is too coarse to enlarge.
+    const crossing=Math.min(left,right)>edge*side*.005
+    const full=!alpha && (certainty<.8 || coverage<.016 || coverage>.8 || crossing)
     return {side,labels,confidence,subject:21,coverage,full,source}
   }
 
@@ -441,6 +443,12 @@ function LittleSubject() {
       count++
     }
     const {subject}=known
+    // The outline may miss the owner next to a dog, or merge a dog and a cat.
+    // Cutting out one would erase the other, so draw the whole photo.
+    const area=new Uint32Array(21)
+    for(const v of known.labels) area[v]++
+    const company=[3,8,10,12,13,15,17].some(c=>c!==subject && area[c]>known.labels.length*.026)
+    if(company) return known.full ? known : {...known,full:true}
     // A person who belongs to the subject still keeps the whole composition.
     const posed=subject===15 && inside[15]/labels.length>known.coverage*.4
     if(found.full || inside[15]>count*.2 || posed) return known

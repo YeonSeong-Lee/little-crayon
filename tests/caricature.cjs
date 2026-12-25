@@ -4,15 +4,16 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const path=require('node:path')
 const read=name=>fs.readFileSync(path.join(__dirname,'../.agents/skills/little-crayon/assets',name),'utf8')
-const {caricature,temperament,soften}=new Function(read('crayon.js')+'\n'+read('imagine.js')+'\nreturn LittleImagine()')()
+const {caricature,temperament,soften,landmark}=new Function(read('crayon.js')+'\n'+read('imagine.js')+'\nreturn LittleImagine()')()
 const levels=[0,25,50,75,100]
 let cases=0
-for(const [bw,bh] of [[120,120],[170,60],[30,150],[182,121]]) for(const kind of ['compact','tall','wide','vehicle','thin','plant','scene','person'])
+for(const [bw,bh] of [[120,120],[170,60],[30,150],[182,121]]) for(const kind of ['compact','tall','wide','vehicle','thin','plant','scene','person','cutout'])
 for(const [fx,fy,r] of [[.5,.36,.22],[.15,.1,.1],[.8,.9,.4]]) for(const seed of [739,912,4294967295]) {
   if(kind==='tall' ? bh<bw*1.55 : kind==='wide' ? bw<bh*1.3 : kind==='compact' && bw!==bh) continue
   const box=[7,5,bw,bh], size=Math.min(bw,bh)
-  const isolated=kind!=='scene' && kind!=='person', steady=kind==='vehicle' || kind==='thin'
-  const info={kind,box,isolated,person:kind==='person',focal:{x:7+fx*bw,y:5+fy*bh,r:r*size}}
+  const person=kind==='person' || kind==='cutout' // A person drawn alone is still a person.
+  const isolated=kind!=='scene' && kind!=='person', steady=person || kind==='vehicle' || kind==='thin'
+  const info={kind:person ? 'person' : kind,box,isolated,person,focal:{x:7+fx*bw,y:5+fy*bh,r:r*size}}
   const maps=levels.map(level=>caricature(info,level,seed))
   const step=maps.map(()=>0)
   for(let i=0;i<=40;i++) for(let j=0;j<=40;j++) {
@@ -35,7 +36,7 @@ for(const [fx,fy,r] of [[.5,.36,.22],[.15,.1,.1],[.8,.9,.4]]) for(const seed of 
   }
   assert.ok(grown(maps[2])<1.27,`${kind}: a bigger landmark stops being cute after 1.2 times`)
   if(!isolated) assert.ok(grown(maps[4])>(kind==='person' ? 1.3 : 1.55),'The landmark must grow')
-  if(kind==='person') assert.ok(grown(maps[4])<1.45,'People stay recognizable')
+  if(person) assert.ok(grown(maps[4])<1.45,'People stay recognizable')
   if(isolated) {
     const width=(map,v)=>map(7+bw,5+bh*v)[0]-map(7,5+bh*v)[0]
     const ratio=maps.map(map=>width(map,0)/width(map,1))
@@ -55,7 +56,18 @@ assert.equal(temperament(block(100,100),2),'thin')
 assert.equal(temperament(block(60,100),16),'plant')
 assert.equal(temperament({...block(100,100),outline:[[[0,0],[100,0],[100,100]],[[0,0],[70,70],[70,0]]]},21),'thin')
 assert.equal(temperament({...block(100,100),isolated:false,person:true},15),'person')
+assert.equal(temperament({...block(60,150),person:true},15),'person')
 assert.equal(temperament({...block(100,100),isolated:false},0),'scene')
+
+// The head that grows belongs to one person, even if two stand apart or shoulder to shoulder.
+for(const gap of [40,0]) {
+  const w=200, h=100, indices=[], people=[[70-gap/2,1],[130+gap/2,.9]]
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++) if(people.some(([cx,s])=>
+    Math.hypot(x-cx,y-22)<14*s || y>22 && y<=38 && Math.abs(x-cx)<6 || y>38 && y<98 && Math.abs(x-cx)<=30*s+(gap ? 0 : 3))) indices.push(y*w+x)
+  const xs=indices.map(i=>i%w), ys=indices.map(i=>Math.floor(i/w))
+  const head=landmark({w,h,person:true,shapes:[],colors:[],grid:[]},{indices,x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)})
+  assert.ok(people.some(([cx])=>Math.abs(head.x-cx)<6) && head.y<32,`The gap must not swell: ${head.x},${head.y}`)
+}
 
 // A 100x60 box with a chimney: corners go, the chimney stays, nothing leaves the box.
 const corners=[[0,20],[60,20],[60,6],[70,6],[70,20],[100,20],[100,80],[0,80]], ring=[]
