@@ -2,7 +2,7 @@
 // This factory is shared by the file:// page worker and the offline skill.
 function LittleImagine() {
   const painter=LittleCrayon()
-  const {sample,portrait,features,subjectMask,simplify,palette,pigment,contours}=painter.photo
+  const {sample,portrait,features,closeup,subjectMask,simplify,palette,pigment,contours}=painter.photo
   const {roundLoop,brush,tones}=painter
   const limit=(x,min=-1,max=1)=>Math.max(min,Math.min(max,x))
   const mix=(a,b,t)=>a+(b-a)*t
@@ -396,7 +396,7 @@ function LittleImagine() {
       const amount=2-detail*.04
       control.push(amount,amount,amount,amount)
       const touches=x===0 || y===0 || x+dx===w || y+dy===h
-      shapes.push({points,area,r,control,silhouette,touches})
+      shapes.push({points,area,r,control,silhouette,touches,color:id})
     }
     if(isolated) {
       for(const loop of contours(focus.mask,w,h,2)) add(loop,0,true)
@@ -414,12 +414,153 @@ function LittleImagine() {
       const amount=person ? .46 : neutral ? .33 : 1
       return pigment(c).map((v,i)=>mix(c[i],v,amount))
     })
-    return {order,box,isolated,w,h,colors,layers,outline,grid,clean,person}
+    const info={order,box,isolated,w,h,colors,layers,outline,grid,clean,person}
+    const mask=focus || (person ? subjectMask(src,analysis) : null)
+    return {...info,kind:temperament(info,isolate ? analysis?.subject : 0),focal:landmark({...info,shapes:order},mask)}
+  }
+
+  // The largest group of touching pixels.
+  function largest(indices,w) {
+    const rest=new Set(indices)
+    let best=[]
+    for(const start of indices) {
+      if(!rest.delete(start)) continue
+      const group=[start]
+      for(let k=0;k<group.length;k++) {
+        const i=group[k], x=i%w
+        for(const j of [i-w,i+w,x ? i-1 : -1,x<w-1 ? i+1 : -1]) if(rest.delete(j)) group.push(j)
+      }
+      if(group.length>best.length) best=group
+    }
+    return best
+  }
+
+  // The part a child would remember: a lens, a strawberry, a person's head.
+  // Look for a compact island whose color stands out from the whole picture.
+  function landmark(info,mask) {
+    const {w,h,box,shapes,colors,grid}=info
+    if(info.person && mask) {
+      // One head, never the gap between two people. Look higher up while
+      // shoulders still join what is below the cut into something wide.
+      const body=largest(mask.indices,w)
+      const [x,y,dx,dy]=bounds(body.map(i=>[i%w,Math.floor(i/w)]))
+      let head=[]
+      for(const part of [.42,.32,.22,.14]) {
+        const above=largest(body.filter(i=>i/w<y+Math.min(dy,dx*1.1)*part),w)
+        if(!above.length) break
+        head=above
+        const [,,a,b]=bounds(head.map(i=>[i%w,Math.floor(i/w)]))
+        if(a<b*1.6) break
+      }
+      if(head.length) return {x:head.reduce((v,i)=>v+i%w,0)/head.length,
+        y:head.reduce((v,i)=>v+Math.floor(i/w),0)/head.length,r:Math.sqrt(head.length/Math.PI)}
+    }
+    const total=[0,0,0]
+    let count=0
+    for(const id of grid) if(id) {count++; for(let k=0;k<3;k++) total[k]+=colors[id-1][k]}
+    let best=0, found={x:box[0]+box[2]/2,y:box[1]+box[3]*.36,r:Math.min(box[2],box[3])*.22}
+    for(const {points,area,color,silhouette} of shapes) {
+      if(silhouette || area<count*.012 || area>count*.32) continue
+      const [x,y,dx,dy]=bounds(points)
+      if(!info.isolated && (x<=1 || y<=1 || x+dx>=w-1 || y+dy>=h-1)) continue
+      const contrast=Math.hypot(...colors[color].map((v,k)=>v-total[k]/count))
+      const score=contrast*Math.sqrt(area)*area/(dx*dy)*Math.min(dx/dy,dy/dx)**.5
+      if(score>best) {best=score; found={x:x+dx/2,y:y+dy/2,r:Math.sqrt(area/Math.PI)}}
+    }
+    return found
+  }
+
+  // Most things have no name, so the silhouette picks a temperament and a DeepLab
+  // class only refines it. w and h are proportions at the cutest point, base is
+  // the width of the foot, and grow is how far a landmark swells there and at 100%.
+  const temperaments={
+    compact:{w:1.04,h:.96, base:.88,lean:1,  round:1, grow:[.2,.82]},
+    tall:   {w:1.22,h:.8,  base:.92,lean:.8, round:1, grow:[.2,.82]},
+    wide:   {w:.88, h:1.12,base:.88,lean:.8, round:1, grow:[.2,.82]},
+    vehicle:{w:.84, h:1.1, base:1,  lean:.6, round:1, grow:[.2,.7]},
+    thin:   {w:1,   h:.94, base:1,  lean:1.4,round:0, grow:[.06,.18]},
+    plant:  {w:1.04,h:.94, base:.8, lean:1,  round:.6,grow:[.2,.82]},
+    person: {w:1,   h:1,   base:1,  lean:.6, round:0, grow:[.2,.4]},
+    scene:  {w:1,   h:1,   base:1,  lean:0,  round:0, grow:[.2,.7]}
+  }
+  function temperament(info,subject) {
+    const [,,bw,bh]=info.box
+    if(info.person) return 'person'
+    if(!info.isolated) return 'scene'
+    if(subject===16) return 'plant'
+    let area=0
+    for(const ring of info.outline) for(let i=0;i<ring.length;i++) {
+      const [x,y]=ring[i], [u,v]=ring[(i+1)%ring.length]
+      area+=(x*v-y*u)*.5
+    }
+    // Spokes, legs and frames would tear apart if one spot were inflated.
+    if(subject===2 || subject===9 || area<bw*bh*.34) return 'thin'
+    if([1,4,6,7,14,19].includes(subject)) return 'vehicle'
+    return bh>bw*1.55 ? 'tall' : bw>bh*1.3 ? 'wide' : 'compact'
+  }
+
+  // Up to 50% follow what studies found cute: short and plump proportions, round
+  // corners, a slight tilt and a landmark no more than 1.2 times its size. Past
+  // that point a bigger head stops being cuter, so 100% is silly on purpose with
+  // a big top on a tiny base. Zero leaves each point where it was, and the map
+  // never folds over itself. See docs/cuteness-plan.md.
+  function caricature({box,isolated,person,focal,kind},silliness,seed) {
+    const t=silliness/100, cute=Math.min(1,2*t), silly=Math.max(0,2*t-1)
+    const [left,top,bw,bh]=box, size=Math.min(bw,bh), nature=temperaments[kind]
+    const rand=painter.random(seed+409), side=rand()<.5 ? -1 : 1, phase=rand()*Math.PI*2
+    const reach=limit(focal.r*2.3,size*.2,size*.7)
+    const swell=nature.grow[0]*cute+(nature.grow[1]-nature.grow[0])*silly
+    // Only what is really long gets shorter; a car seen from the front already is.
+    const long=kind==='tall' ? (bh/bw-1)/1.5 : kind==='wide' || kind==='vehicle' ? (bw/bh-1)/.6 : 1
+    const squash=(cute+silly*.5)*limit(long,.2,1)
+    const wide=1+(nature.w-1)*squash, high=1+(nature.h-1)*squash
+    const steady=nature.base===1
+    // Stretching the top would enlarge a face well past its limit.
+    const sag=person ? 0 : .36
+    const crown=1+silly*(person ? 0 : steady ? .06 : .24), foot=1+(nature.base-1)*cute-silly*(steady ? .08 : .38)
+    const lean=side*size*nature.lean*(.1*cute+.14*silly)
+    return (x,y)=>{
+      const near=Math.max(0,1-((x-focal.x)**2+(y-focal.y)**2)/reach**2)**2*swell
+      x+=(x-focal.x)*near
+      y+=(y-focal.y)*near
+      const v=limit((y-top)/bh,0,1), center=left+bw/2
+      if(!isolated) {
+        const wave=t*size*(person ? .018 : .045)
+        return [x+wave*Math.sin(v*5.2+phase),y+wave*Math.sin((x-left)/bw*5.7+phase*2)]
+      }
+      return [center+(x-center)*wide*mix(crown,foot,v*v*(3-2*v))+lean*(.5-v+.35*Math.sin(v*Math.PI)),
+        top+(y-top+silly*bh*sag*v*(1-v))*high]
+    }
+  }
+
+  // Round the corners of a silhouette. Points only ever move inward, so the
+  // colors below always reach the new edge. A chimney or a stem would move far;
+  // it is what makes the thing recognizable and stays as it is.
+  function soften(ring,amount,size) {
+    const n=ring.length, reach=Math.min(Math.round(size*.11*amount),Math.floor(n/8))
+    if(reach<1) return ring
+    let average=ring
+    for(let pass=0;pass<2;pass++) {
+      const from=average
+      average=from.map((_,i)=>{
+        let x=0,y=0
+        for(let j=i-reach;j<=i+reach;j++) {const p=from[(j+n)%n]; x+=p[0]; y+=p[1]}
+        return [x/(2*reach+1),y/(2*reach+1)]
+      })
+    }
+    return ring.map(([x,y],i)=>{
+      const [u,v]=average[i], a=average[(i+n-1)%n], b=average[(i+1)%n]
+      const tx=b[0]-a[0], ty=b[1]-a[1], dx=u-x, dy=v-y
+      const inward=(dy*tx-dx*ty)/(Math.hypot(tx,ty)||1)
+      if(inward<=0) return [x,y]
+      const keep=1/(1+(Math.hypot(dx,dy)/(size*.085))**6)
+      return [x+dx*keep,y+dy*keep]
+    })
   }
 
   // Interpolate the learned strokes on one grid. Two colors sharing an edge
   // must move together, including any small marks lying inside a larger patch.
-  function projection(info,generated,detail,px,py,scale) {
+  function projection(info,generated,detail,px,py,scale,warp) {
     const step=Math.max(3,Math.max(info.box[2],info.box[3])/(info.isolated?12:17))
     const cols=Math.ceil(info.w/step)+2, rows=Math.ceil(info.h/step)+2
     const dx=new Float32Array(rows*cols), dy=dx.slice(), weight=dx.slice()
@@ -447,7 +588,8 @@ function LittleImagine() {
     return (x,y)=>{
       const u=x/step,v=y/step,a=Math.floor(u),b=Math.floor(v),k=b*cols+a
       const at=field=>mix(mix(field[k],field[k+1],u-a),mix(field[k+cols],field[k+cols+1],u-a),v-b)
-      return [px+(x+at(dx))*scale,py+(y+at(dy))*scale]
+      const [i,j]=warp(x+at(dx),y+at(dy))
+      return [px+i*scale,py+j*scale]
     }
   }
 
@@ -471,7 +613,8 @@ function LittleImagine() {
     const [r,g,b]=colors[grid[center]-1]
     const dark=r*.3+g*.6+b*.1<122
     const ink='#39272a'
-    const faceScale=Math.max(.65,pen.face)
+    // Bigger eyes look cuter at every level, unlike the dots an animal ends up with.
+    const faceScale=1.12
     const size=Math.min(space[center]*scale/93,bw*scale/335,bh*scale/227,1.49)
     ctx.save()
     ctx.translate(...project(center%w,Math.floor(center/w)))
@@ -479,7 +622,7 @@ function LittleImagine() {
     ctx.scale(size,size)
     const wink=rand()>.66
     for(const side of [-1,1]) {
-      const x=side*(44+5*(1-pen.face)),y=-7+rand()*6+side*(1-pen.face)*11
+      const x=side*(44+5*(1-pen.face)),y=-4+rand()*6+side*(1-pen.face)*11
       ctx.save()
       ctx.translate(x,y)
       ctx.scale(faceScale,faceScale)
@@ -491,7 +634,7 @@ function LittleImagine() {
         if(dark) stroke(eye,'#fff6dd',12)
         flat(eye,ink)
         stroke(eye,ink,4)
-        if(pen.face>.65) flat(oval(-3,-4,3.5,4),'#fffef4')
+        flat(oval(-3,-4,3.5,4),'#fffef4')
       }
       ctx.restore()
       for(let j=-1;j<=1;j++) stroke('M'+(side*56+7*j)+' 11 l-4 9','#ff666f',6)
@@ -514,18 +657,23 @@ function LittleImagine() {
     return {grid:merged,colors:centers,layers:centers.map((_,i)=>contours(merged,w,h,i+1))}
   }
 
-  function scene(ctx,info,generated,seed,detail,decorate,smile,pen,wax) {
-    const {isolated,box,clean,person}=info
+  function scene(ctx,info,generated,seed,detail,decorate,smile,pen,wax,silliness) {
+    const {isolated,clean,person}=info
     const {grid,colors,layers}=pencils(info,pen.shortcut)
     const {stroke,colorIn,rand}=brush(ctx,seed+65)
     // Cap brush work on very wide panoramas and very tall scans.
     const unit=Math.max(Math.min(ctx.canvas.width/800,ctx.canvas.height/600),
       Math.max(ctx.canvas.width,ctx.canvas.height)/2600)
     const w=ctx.canvas.width/unit,h=ctx.canvas.height/unit
-    const [x0,y0,bw,bh]=box
+    const warp=caricature(info,silliness,seed)
+    // Fit the exaggerated shape, not the original one, inside the paper.
+    const [left,top,right,bottom]=[info.box[0],info.box[1],info.box[0]+info.box[2],info.box[1]+info.box[3]]
+    const rim=isolated ? info.outline.flat() : Array.from({length:41},(_,i)=>i/40).flatMap(t=>[
+      [mix(left,right,t),top],[mix(left,right,t),bottom],[left,mix(top,bottom,t)],[right,mix(top,bottom,t)]])
+    const [x0,y0,bw,bh]=silliness ? bounds(rim.map(p=>warp(...p))) : info.box
     const scale=Math.min((isolated ? .72 : .93)*w/bw,(isolated ? .77 : .91)*h/bh)
     const px=(w-bw*scale)/2-x0*scale, py=(h-bh*scale)/2-y0*scale
-    const project=projection(info,generated,detail,px,py,scale)
+    const project=projection(info,generated,detail,px,py,scale,warp)
     const path=rings=>{
       const outline=new Path2D()
       for(const ring of rings) {
@@ -537,7 +685,8 @@ function LittleImagine() {
     }
     ctx.save()
     ctx.scale(unit,unit)
-    const silhouette=path(info.outline)
+    const rounding=temperaments[info.kind].round*Math.min(1,silliness/50)
+    const silhouette=path(info.outline.map(ring=>soften(ring,rounding,Math.min(info.box[2],info.box[3]))))
     const ink='#453334'
     if(isolated) {
       if(decorate) garden(ctx,seed,w,h,py+(y0+bh)*scale,bw*scale)
@@ -590,13 +739,14 @@ function LittleImagine() {
     ctx.restore()
   }
 
-  async function draw(canvas,image,settings,weights) {
-    const {analysis,seed=739,detail=45,decorate=true,silliness=50}=settings
+  async function draw(canvas,photo,settings,weights) {
+    const {seed=739,detail=45,decorate=true,silliness=50}=settings
     const colorfulness=limit(+(settings.colorfulness ?? 60) || 0,0,100)
     const ctx=canvas.getContext('2d',{willReadFrequently:true})
     const target=settings.subject || 'auto'
     const subject=({dog:12,cat:8,bird:3,scene:0})[target] ??
-      (target==='auto' && analysis?.full ? 0 : analysis?.subject)
+      (target==='auto' && settings.analysis?.full ? 0 : settings.analysis?.subject)
+    const [image,analysis]=subject ? closeup(photo,settings.analysis) : [photo,settings.analysis]
     const animal=[3,8,12].includes(subject) && target!=='object' && target!=='smile'
     const info=animal ? animalInput(image,analysis,detail,seed,subject) :
       sceneInput(image,analysis,detail,Boolean(subject))
@@ -606,7 +756,7 @@ function LittleImagine() {
     ctx.fillStyle='#fffdf5'
     ctx.fillRect(0,0,canvas.width,canvas.height)
     if (animal) character(ctx,points[0],info,seed,decorate,detail,pen,tones(colorfulness,0))
-    else scene(ctx,info,points,seed,detail,decorate,target==='smile',pen,tones(colorfulness,info.person ? 1 : .7))
+    else scene(ctx,info,points,seed,detail,decorate,target==='smile',pen,tones(colorfulness,info.person ? 1 : .7),silliness)
     painter.finish(ctx,seed,{scale:limit(Math.max(canvas.width,canvas.height)/800,.72,3.5),
       wobble:(animal ? 1.1 : info.person ? .64 : .9)*pen.pressure,grain:animal ? 1.1 : .93})
     return {mode:'imagine',backend,kind,silliness,colorfulness,subject:animal || info.isolated ? subject : 0}
@@ -622,5 +772,5 @@ function LittleImagine() {
     }
     return painter.paint(canvas,image,settings)
   }
-  return {draw,render}
+  return {draw,render,caricature,temperament,soften,landmark}
 }

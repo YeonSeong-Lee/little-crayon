@@ -748,6 +748,46 @@ function LittleCrayon() {
     }
   }
 
+  // A distant subject covers only a few cells of the drawing grid. Step closer
+  // before sampling so a small boat keeps its windows instead of one gray blob.
+  function closeup(image, analysis) {
+    if (!analysis?.subject) return [image,analysis]
+    const {labels,confidence,subject,side} = analysis
+    let x0=side, x1=0, y0=side, y1=0
+    for (let i=0;i<labels.length;i++) {
+      if (labels[i]!==subject) continue
+      const x=i%side, y=Math.floor(i/side)
+      x0=Math.min(x0,x); x1=Math.max(x1,x+1)
+      y0=Math.min(y0,y); y1=Math.max(y1,y+1)
+    }
+    if (x1<=x0 || Math.max(x1-x0,y1-y0)>side*.5) return [image,analysis]
+    const sx=image.width/side, sy=image.height/side
+    const pad=Math.max((x1-x0)*sx,(y1-y0)*sy)*.3
+    const left=Math.max(0,Math.floor(x0*sx-pad)), top=Math.max(0,Math.floor(y0*sy-pad))
+    const width=Math.min(image.width,Math.ceil(x1*sx+pad))-left
+    const height=Math.min(image.height,Math.ceil(y1*sy+pad))-top
+    const data=new Uint8ClampedArray(width*height*4)
+    for (let y=0;y<height;y++) {
+      const start=((top+y)*image.width+left)*4
+      data.set(image.data.subarray(start,start+width*4),y*width*4)
+    }
+    // Blend the enlarged mask between its cells to avoid a staircase outline.
+    const near={side,subject,source:analysis.source,labels:new Uint8Array(side*side),confidence:new Uint8Array(side*side)}
+    const vote=(x,y)=>{
+      const k=Math.min(side-1,Math.max(0,y))*side+Math.min(side-1,Math.max(0,x))
+      return labels[k]===subject ? confidence[k]+1 : -confidence[k]-1
+    }
+    let count=0
+    for (let y=0;y<side;y++) for (let x=0;x<side;x++) {
+      const u=(left+(x+.5)*width/side)/sx-.5, v=(top+(y+.5)*height/side)/sy-.5
+      const i=Math.floor(u), j=Math.floor(v)
+      const sum=mix(mix(vote(i,j),vote(i+1,j),u-i),mix(vote(i,j+1),vote(i+1,j+1),u-i),v-j)
+      if (sum>0) {near.labels[y*side+x]=subject; count++}
+      near.confidence[y*side+x]=Math.min(255,Math.abs(sum))
+    }
+    return [{width,height,data},{...analysis,...near,coverage:count/(side*side)}]
+  }
+
   // Resample the semantic map in the photo's aspect ratio. At the edge,
   // nearby pixels of similar color get a stronger vote than dissimilar ones.
   function subjectMask(src, analysis) {
@@ -894,7 +934,8 @@ function LittleCrayon() {
   }
 
   // Paint only the subject, with a paper margin, retaining its real silhouette.
-  function focus(ctx,image,analysis,seed,detail,decorate,wax) {
+  function focus(ctx,photo,recognized,seed,detail,decorate,wax) {
+    const [image,analysis]=closeup(photo,recognized)
     const src=sample(image,Math.round(128+detail*1.22))
     const {w,h}=src
     const {mask,indices,x0,x1,y0,y1}=subjectMask(src,analysis)
@@ -1044,5 +1085,5 @@ function LittleCrayon() {
     return {mode:actual,colorfulness}
   }
   return {paint,brush,finish,random,roundLoop,tones,
-    photo:{sample,portrait,subjectMask,features,simplify,palette,pigment,contours}}
+    photo:{sample,portrait,closeup,subjectMask,features,simplify,palette,pigment,contours}}
 }
