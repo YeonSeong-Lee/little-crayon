@@ -416,7 +416,7 @@ function LittleImagine() {
     })
     const info={order,box,isolated,w,h,colors,layers,outline,grid,clean,person}
     const mask=focus || (person ? subjectMask(src,analysis) : null)
-    return {...info,focal:landmark({...info,shapes:order},mask)}
+    return {...info,kind:temperament(info,isolate ? analysis?.subject : 0),focal:landmark({...info,shapes:order},mask)}
   }
 
   // The part a child would remember: a lens, a strawberry, a person's head.
@@ -444,16 +444,52 @@ function LittleImagine() {
     return found
   }
 
-  // Animals turn silly because their heads grow and their feet shrink. Give
-  // every other picture the same kind of proportions: a big top on a tiny base,
-  // an oversized landmark and a tilt. Zero leaves each point where it was, and
-  // the map never folds over itself, so colors and outlines stay together.
-  function caricature({box,isolated,person,focal},silliness,seed) {
-    const t=silliness/100, [left,top,bw,bh]=box, size=Math.min(bw,bh)
+  // Most things have no name, so the silhouette picks a temperament and a DeepLab
+  // class only refines it. w and h are proportions at the cutest point, base is
+  // the width of the foot, and grow is how far a landmark swells there and at 100%.
+  const temperaments={
+    compact:{w:1.04,h:.96, base:.88,lean:1,  round:1, grow:[.2,.82]},
+    tall:   {w:1.22,h:.8,  base:.92,lean:.8, round:1, grow:[.2,.82]},
+    wide:   {w:.88, h:1.12,base:.88,lean:.8, round:1, grow:[.2,.82]},
+    vehicle:{w:.84, h:1.1, base:1,  lean:.6, round:1, grow:[.2,.7]},
+    thin:   {w:1,   h:.94, base:1,  lean:1.4,round:0, grow:[.06,.18]},
+    plant:  {w:1.04,h:.94, base:.8, lean:1,  round:.6,grow:[.2,.82]},
+    person: {w:1,   h:1,   base:1,  lean:0,  round:0, grow:[.2,.4]},
+    scene:  {w:1,   h:1,   base:1,  lean:0,  round:0, grow:[.2,.7]}
+  }
+  function temperament(info,subject) {
+    const [,,bw,bh]=info.box
+    if(!info.isolated) return info.person ? 'person' : 'scene'
+    if(subject===16) return 'plant'
+    let area=0
+    for(const ring of info.outline) for(let i=0;i<ring.length;i++) {
+      const [x,y]=ring[i], [u,v]=ring[(i+1)%ring.length]
+      area+=(x*v-y*u)*.5
+    }
+    // Spokes, legs and frames would tear apart if one spot were inflated.
+    if(subject===2 || subject===9 || area<bw*bh*.34) return 'thin'
+    if([1,4,6,7,14,19].includes(subject)) return 'vehicle'
+    return bh>bw*1.55 ? 'tall' : bw>bh*1.3 ? 'wide' : 'compact'
+  }
+
+  // Up to 50% follow what studies found cute: short and plump proportions, round
+  // corners, a slight tilt and a landmark no more than 1.2 times its size. Past
+  // that point a bigger head stops being cuter, so 100% is silly on purpose with
+  // a big top on a tiny base. Zero leaves each point where it was, and the map
+  // never folds over itself. See docs/cuteness-plan.md.
+  function caricature({box,isolated,person,focal,kind},silliness,seed) {
+    const t=silliness/100, cute=Math.min(1,2*t), silly=Math.max(0,2*t-1)
+    const [left,top,bw,bh]=box, size=Math.min(bw,bh), nature=temperaments[kind]
     const rand=painter.random(seed+409), side=rand()<.5 ? -1 : 1, phase=rand()*Math.PI*2
-    const reach=limit(focal.r*2.3,size*.2,size*.7), swell=t*.85
-    // Wide things also puff up, or a camera on a tiny base would look like a boat.
-    const plump=1+t*.42*limit(bw/bh-1,0,1)
+    const reach=limit(focal.r*2.3,size*.2,size*.7)
+    const swell=nature.grow[0]*cute+(nature.grow[1]-nature.grow[0])*silly
+    // Only what is really long gets shorter; a car seen from the front already is.
+    const long=kind==='tall' ? (bh/bw-1)/1.5 : kind==='wide' || kind==='vehicle' ? (bw/bh-1)/.6 : 1
+    const squash=(cute+silly*.5)*limit(long,.2,1)
+    const wide=1+(nature.w-1)*squash, high=1+(nature.h-1)*squash
+    const steady=nature.base===1
+    const crown=1+silly*(steady ? .06 : .24), foot=1+(nature.base-1)*cute-silly*(steady ? .08 : .38)
+    const lean=side*size*nature.lean*(.1*cute+.14*silly)
     return (x,y)=>{
       const near=Math.max(0,1-((x-focal.x)**2+(y-focal.y)**2)/reach**2)**2*swell
       x+=(x-focal.x)*near
@@ -463,10 +499,34 @@ function LittleImagine() {
         const wave=t*size*(person ? .018 : .045)
         return [x+wave*Math.sin(v*5.2+phase),y+wave*Math.sin((x-left)/bw*5.7+phase*2)]
       }
-      const width=1+t*(.3-.74*v*v*(3-2*v))
-      return [center+(x-center)*width+side*t*size*(.24*(.5-v)+.09*Math.sin(v*Math.PI)),
-        top+(y-top+t*bh*.42*v*(1-v))*plump]
+      return [center+(x-center)*wide*mix(crown,foot,v*v*(3-2*v))+lean*(.5-v+.35*Math.sin(v*Math.PI)),
+        top+(y-top+silly*bh*.36*v*(1-v))*high]
     }
+  }
+
+  // Round the corners of a silhouette. Points only ever move inward, so the
+  // colors below always reach the new edge. A chimney or a stem would move far;
+  // it is what makes the thing recognizable and stays as it is.
+  function soften(ring,amount,size) {
+    const n=ring.length, reach=Math.min(Math.round(size*.11*amount),Math.floor(n/8))
+    if(reach<1) return ring
+    let average=ring
+    for(let pass=0;pass<2;pass++) {
+      const from=average
+      average=from.map((_,i)=>{
+        let x=0,y=0
+        for(let j=i-reach;j<=i+reach;j++) {const p=from[(j+n)%n]; x+=p[0]; y+=p[1]}
+        return [x/(2*reach+1),y/(2*reach+1)]
+      })
+    }
+    return ring.map(([x,y],i)=>{
+      const [u,v]=average[i], a=average[(i+n-1)%n], b=average[(i+1)%n]
+      const tx=b[0]-a[0], ty=b[1]-a[1], dx=u-x, dy=v-y
+      const inward=(dy*tx-dx*ty)/(Math.hypot(tx,ty)||1)
+      if(inward<=0) return [x,y]
+      const keep=1/(1+(Math.hypot(dx,dy)/(size*.085))**6)
+      return [x+dx*keep,y+dy*keep]
+    })
   }
 
   // Interpolate the learned strokes on one grid. Two colors sharing an edge
@@ -524,7 +584,8 @@ function LittleImagine() {
     const [r,g,b]=colors[grid[center]-1]
     const dark=r*.3+g*.6+b*.1<122
     const ink='#39272a'
-    const faceScale=Math.max(.65,pen.face)
+    // Bigger eyes look cuter at every level, unlike the dots an animal ends up with.
+    const faceScale=1.12
     const size=Math.min(space[center]*scale/93,bw*scale/335,bh*scale/227,1.49)
     ctx.save()
     ctx.translate(...project(center%w,Math.floor(center/w)))
@@ -532,7 +593,7 @@ function LittleImagine() {
     ctx.scale(size,size)
     const wink=rand()>.66
     for(const side of [-1,1]) {
-      const x=side*(44+5*(1-pen.face)),y=-7+rand()*6+side*(1-pen.face)*11
+      const x=side*(44+5*(1-pen.face)),y=-4+rand()*6+side*(1-pen.face)*11
       ctx.save()
       ctx.translate(x,y)
       ctx.scale(faceScale,faceScale)
@@ -544,7 +605,7 @@ function LittleImagine() {
         if(dark) stroke(eye,'#fff6dd',12)
         flat(eye,ink)
         stroke(eye,ink,4)
-        if(pen.face>.65) flat(oval(-3,-4,3.5,4),'#fffef4')
+        flat(oval(-3,-4,3.5,4),'#fffef4')
       }
       ctx.restore()
       for(let j=-1;j<=1;j++) stroke('M'+(side*56+7*j)+' 11 l-4 9','#ff666f',6)
@@ -595,7 +656,8 @@ function LittleImagine() {
     }
     ctx.save()
     ctx.scale(unit,unit)
-    const silhouette=path(info.outline)
+    const rounding=temperaments[info.kind].round*Math.min(1,silliness/50)
+    const silhouette=path(info.outline.map(ring=>soften(ring,rounding,Math.min(info.box[2],info.box[3]))))
     const ink='#453334'
     if(isolated) {
       if(decorate) garden(ctx,seed,w,h,py+(y0+bh)*scale,bw*scale)
@@ -681,5 +743,5 @@ function LittleImagine() {
     }
     return painter.paint(canvas,image,settings)
   }
-  return {draw,render,caricature}
+  return {draw,render,caricature,temperament,soften}
 }
