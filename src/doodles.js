@@ -20,7 +20,7 @@ async function decoratePage() {
     sheet.moveTo(x,y);sheet.lineTo(x+rand()*10-5,y+rand()*9-4);sheet.stroke()
   }
   document.documentElement.style.backgroundImage='url('+paper.toDataURL()+')'
-  await document.fonts.load('700 98px Hand','크레용으로 그려줘!')
+  await document.fonts.load('700 98px Hand','일단, 하찮게.')
   for (const canvas of document.querySelectorAll('[data-art]')) {
     const kind = canvas.dataset.art, scale = 2
     const width = canvas.width, height = canvas.height
@@ -89,15 +89,15 @@ async function decoratePage() {
       ctx.restore()
     }
     if (kind === 'title') {
-      const letters='크레용으로그려줘!'
-      const colors=[red,'#2876df',green,ink,ink,ink,ink,ink,ink]
-      const angles=[-.06,.058,-.049,.045,-.048,-.042,.05,-.033,.108]
-      const heights=[82,88,84,74,77,75,83,84,76]
-      const ys=[60,57,57,63,61,60,56,59,57]
-      const widths=[76,72,78,75,73,73,73,75,19]
-      let cursor=28
+      const letters='일단,하찮게.'
+      const colors=[ink,ink,ink,red,'#2876df',green,ink]
+      const angles=[-.02,.022,.05,-.075,.07,-.095,.1]
+      const heights=[90,88,30,90,99,92,17]
+      const ys=[58,59,96,58,56,59,95]
+      const widths=[102,104,17,108,112,108,17]
+      let cursor=72
       for(const [i,letter] of [...letters].entries()) {
-        if(i===5) cursor+=32
+        if(i===3) cursor+=36
         const size=widths[i]
         ctx.save()
         ctx.translate(cursor+size/2,ys[i])
@@ -112,15 +112,15 @@ async function decoratePage() {
         const dx=(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2
         const dy=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2
         ctx.fillStyle=ctx.strokeStyle=colors[i]
-        ctx.lineWidth=i===8?2.1:1.45
+        ctx.lineWidth=1.45
         ctx.fillText(letter,dx,dy)
         ctx.strokeText(letter,dx,dy)
         ctx.restore()
-        cursor+=size+(i===7?17:11)
+        cursor+=size+(i===1||i===5?7:11)
       }
-      stroke('M28 114 Q115 103 264 112 Q125 110 60 120','#ffbb08',6.6)
-      stroke('M38 111 Q132 103 250 115','#ffbf19',3)
-      stroke('M783 31 l17 -20 M790 46 l25 -8 M790 63 l19 6',blue,6.5)
+      stroke('M366 115 Q500 104 690 113 Q520 111 420 121','#ffbb08',6.6)
+      stroke('M378 112 Q510 104 676 116','#ffbf19',3)
+      stroke('M741 31 l17 -20 M748 46 l25 -8 M748 63 l19 6',blue,6.5)
       grain=1.12
       wobble=.56
     } else if (kind === 'brand') {
