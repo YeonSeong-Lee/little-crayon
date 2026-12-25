@@ -396,7 +396,7 @@ function LittleImagine() {
       const amount=2-detail*.04
       control.push(amount,amount,amount,amount)
       const touches=x===0 || y===0 || x+dx===w || y+dy===h
-      shapes.push({points,area,r,control,silhouette,touches})
+      shapes.push({points,area,r,control,silhouette,touches,color:id})
     }
     if(isolated) {
       for(const loop of contours(focus.mask,w,h,2)) add(loop,0,true)
@@ -414,12 +414,64 @@ function LittleImagine() {
       const amount=person ? .46 : neutral ? .33 : 1
       return pigment(c).map((v,i)=>mix(c[i],v,amount))
     })
-    return {order,box,isolated,w,h,colors,layers,outline,grid,clean,person}
+    const info={order,box,isolated,w,h,colors,layers,outline,grid,clean,person}
+    const mask=focus || (person ? subjectMask(src,analysis) : null)
+    return {...info,focal:landmark({...info,shapes:order},mask)}
+  }
+
+  // The part a child would remember: a lens, a strawberry, a person's head.
+  // Look for a compact island whose color stands out from the whole picture.
+  function landmark(info,mask) {
+    const {w,h,box,shapes,colors,grid}=info
+    if(info.person && mask) {
+      const cut=mask.y0+Math.min(mask.y1-mask.y0,(mask.x1-mask.x0)*1.1)*.42
+      const head=mask.indices.filter(i=>i/w<cut)
+      if(head.length) return {x:head.reduce((v,i)=>v+i%w,0)/head.length,
+        y:head.reduce((v,i)=>v+Math.floor(i/w),0)/head.length,r:Math.sqrt(head.length/Math.PI)}
+    }
+    const total=[0,0,0]
+    let count=0
+    for(const id of grid) if(id) {count++; for(let k=0;k<3;k++) total[k]+=colors[id-1][k]}
+    let best=0, found={x:box[0]+box[2]/2,y:box[1]+box[3]*.36,r:Math.min(box[2],box[3])*.22}
+    for(const {points,area,color,silhouette} of shapes) {
+      if(silhouette || area<count*.012 || area>count*.32) continue
+      const [x,y,dx,dy]=bounds(points)
+      if(!info.isolated && (x<=1 || y<=1 || x+dx>=w-1 || y+dy>=h-1)) continue
+      const contrast=Math.hypot(...colors[color].map((v,k)=>v-total[k]/count))
+      const score=contrast*Math.sqrt(area)*area/(dx*dy)*Math.min(dx/dy,dy/dx)**.5
+      if(score>best) {best=score; found={x:x+dx/2,y:y+dy/2,r:Math.sqrt(area/Math.PI)}}
+    }
+    return found
+  }
+
+  // Animals turn silly because their heads grow and their feet shrink. Give
+  // every other picture the same kind of proportions: a big top on a tiny base,
+  // an oversized landmark and a tilt. Zero leaves each point where it was, and
+  // the map never folds over itself, so colors and outlines stay together.
+  function caricature({box,isolated,person,focal},silliness,seed) {
+    const t=silliness/100, [left,top,bw,bh]=box, size=Math.min(bw,bh)
+    const rand=painter.random(seed+409), side=rand()<.5 ? -1 : 1, phase=rand()*Math.PI*2
+    const reach=limit(focal.r*2.3,size*.2,size*.7), swell=t*.85
+    // Wide things also puff up, or a camera on a tiny base would look like a boat.
+    const plump=1+t*.42*limit(bw/bh-1,0,1)
+    return (x,y)=>{
+      const near=Math.max(0,1-((x-focal.x)**2+(y-focal.y)**2)/reach**2)**2*swell
+      x+=(x-focal.x)*near
+      y+=(y-focal.y)*near
+      const v=limit((y-top)/bh,0,1), center=left+bw/2
+      if(!isolated) {
+        const wave=t*size*(person ? .018 : .045)
+        return [x+wave*Math.sin(v*5.2+phase),y+wave*Math.sin((x-left)/bw*5.7+phase*2)]
+      }
+      const width=1+t*(.3-.74*v*v*(3-2*v))
+      return [center+(x-center)*width+side*t*size*(.24*(.5-v)+.09*Math.sin(v*Math.PI)),
+        top+(y-top+t*bh*.42*v*(1-v))*plump]
+    }
   }
 
   // Interpolate the learned strokes on one grid. Two colors sharing an edge
   // must move together, including any small marks lying inside a larger patch.
-  function projection(info,generated,detail,px,py,scale) {
+  function projection(info,generated,detail,px,py,scale,warp) {
     const step=Math.max(3,Math.max(info.box[2],info.box[3])/(info.isolated?12:17))
     const cols=Math.ceil(info.w/step)+2, rows=Math.ceil(info.h/step)+2
     const dx=new Float32Array(rows*cols), dy=dx.slice(), weight=dx.slice()
@@ -447,7 +499,8 @@ function LittleImagine() {
     return (x,y)=>{
       const u=x/step,v=y/step,a=Math.floor(u),b=Math.floor(v),k=b*cols+a
       const at=field=>mix(mix(field[k],field[k+1],u-a),mix(field[k+cols],field[k+cols+1],u-a),v-b)
-      return [px+(x+at(dx))*scale,py+(y+at(dy))*scale]
+      const [i,j]=warp(x+at(dx),y+at(dy))
+      return [px+i*scale,py+j*scale]
     }
   }
 
@@ -514,18 +567,23 @@ function LittleImagine() {
     return {grid:merged,colors:centers,layers:centers.map((_,i)=>contours(merged,w,h,i+1))}
   }
 
-  function scene(ctx,info,generated,seed,detail,decorate,smile,pen,wax) {
-    const {isolated,box,clean,person}=info
+  function scene(ctx,info,generated,seed,detail,decorate,smile,pen,wax,silliness) {
+    const {isolated,clean,person}=info
     const {grid,colors,layers}=pencils(info,pen.shortcut)
     const {stroke,colorIn,rand}=brush(ctx,seed+65)
     // Cap brush work on very wide panoramas and very tall scans.
     const unit=Math.max(Math.min(ctx.canvas.width/800,ctx.canvas.height/600),
       Math.max(ctx.canvas.width,ctx.canvas.height)/2600)
     const w=ctx.canvas.width/unit,h=ctx.canvas.height/unit
-    const [x0,y0,bw,bh]=box
+    const warp=caricature(info,silliness,seed)
+    // Fit the exaggerated shape, not the original one, inside the paper.
+    const [left,top,right,bottom]=[info.box[0],info.box[1],info.box[0]+info.box[2],info.box[1]+info.box[3]]
+    const rim=isolated ? info.outline.flat() : Array.from({length:41},(_,i)=>i/40).flatMap(t=>[
+      [mix(left,right,t),top],[mix(left,right,t),bottom],[left,mix(top,bottom,t)],[right,mix(top,bottom,t)]])
+    const [x0,y0,bw,bh]=silliness ? bounds(rim.map(p=>warp(...p))) : info.box
     const scale=Math.min((isolated ? .72 : .93)*w/bw,(isolated ? .77 : .91)*h/bh)
     const px=(w-bw*scale)/2-x0*scale, py=(h-bh*scale)/2-y0*scale
-    const project=projection(info,generated,detail,px,py,scale)
+    const project=projection(info,generated,detail,px,py,scale,warp)
     const path=rings=>{
       const outline=new Path2D()
       for(const ring of rings) {
@@ -607,7 +665,7 @@ function LittleImagine() {
     ctx.fillStyle='#fffdf5'
     ctx.fillRect(0,0,canvas.width,canvas.height)
     if (animal) character(ctx,points[0],info,seed,decorate,detail,pen,tones(colorfulness,0))
-    else scene(ctx,info,points,seed,detail,decorate,target==='smile',pen,tones(colorfulness,info.person ? 1 : .7))
+    else scene(ctx,info,points,seed,detail,decorate,target==='smile',pen,tones(colorfulness,info.person ? 1 : .7),silliness)
     painter.finish(ctx,seed,{scale:limit(Math.max(canvas.width,canvas.height)/800,.72,3.5),
       wobble:(animal ? 1.1 : info.person ? .64 : .9)*pen.pressure,grain:animal ? 1.1 : .93})
     return {mode:'imagine',backend,kind,silliness,colorfulness,subject:animal || info.isolated ? subject : 0}
@@ -623,5 +681,5 @@ function LittleImagine() {
     }
     return painter.paint(canvas,image,settings)
   }
-  return {draw,render}
+  return {draw,render,caricature}
 }
