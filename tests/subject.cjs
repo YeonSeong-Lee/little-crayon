@@ -4,7 +4,7 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const path=require('node:path')
 const source=fs.readFileSync(path.join(__dirname,'../.agents/skills/little-crayon/assets/subject.js'),'utf8')
-const {foreground,settled,combine}=new Function(source+'\nreturn LittleSubject')()()
+const {foreground,settled,combine,segment,unsure,middle,closer}=new Function(source+'\nreturn LittleSubject')()()
 const side=160, map=257
 
 // Fractions of the frame: left, top, width, height.
@@ -73,4 +73,95 @@ assert.ok(settled(semantic(12,[[12,centre]])),'Animals skip the second model')
 assert.ok(!settled(semantic(9,[[9,centre]])),'Objects always get the finer outline')
 assert.ok(settled(semantic(15,[[15,centre]],true)))
 assert.ok(!settled(none))
-console.log('Subject decisions passed.')
+// DeepLab's raw 33 x 33 answer. A strength of 9 is certain, 2.5 leaves the
+// background ahead of the subject but keeps some probability on it.
+function logitsOf(boxes) {
+  const out=new Float32Array(33*33*24).fill(-6)
+  for(let i=0;i<33*33;i++) {
+    out[i*24]=4
+    for(const [id,box,strength=9] of boxes) if(inside(box,i%33/32,Math.floor(i/33)/32)) out[i*24+id]=strength
+  }
+  return out
+}
+const answer=boxes=>segment(logitsOf(boxes))
+const lone=answer([[12,centre]])
+assert.deepEqual([lone.subject,lone.full,lone.company],[12,false,false])
+assert.equal(answer([[12,centre],[12,[.8,.8,.08,.08]]]).full,false,'A speck is not a second dog')
+for(const second of [12,8,17]) {
+  const pair=answer([[12,[.05,.2,.4,.6]],[second,[.6,.3,.3,.4]]])
+  assert.ok(pair.full && pair.company,'Two animals apart keep the whole photo')
+  assert.ok(settled(pair) && !unsure(pair),'A finer look would not separate them')
+}
+assert.ok(answer([[12,[.1,.2,.4,.6]],[8,[.46,.2,.3,.6]]]).company,'A cat leaning on a dog is company')
+assert.equal(answer([[13,[.05,.2,.4,.6]],[13,[.6,.3,.3,.4]]]).full,false,'Horses are cut out together')
+
+// Look again only at what may be one animal that the first look could not name.
+const faint=answer([[12,centre,2.5]])
+assert.ok(faint.subject===0 && faint.animal>.01 && unsure(faint))
+assert.ok(!unsure(lone),'A clear dog needs one look')
+assert.ok(!unsure(answer([])),'A landscape needs one look')
+assert.ok(!unsure(answer([[13,[.05,.2,.4,.6]],[13,[.6,.3,.3,.4]]])),'The middle would show only a part of two animals')
+assert.ok(!unsure(answer([[12,centre,2.5],[15,[.75,.2,.2,.6],2.5]])),'Someone may stand beside the dog')
+
+// The closer look covers the middle 60%. Its answer returns to the same place.
+const photo={width:200,height:100,data:new Uint8ClampedArray(200*100*4)}
+for(let i=0;i<200*100;i++) photo.data.set([i%200,Math.floor(i/200),0,255],i*4)
+const crop=middle(photo)
+assert.deepEqual([crop.width,crop.height,...crop.data.slice(0,2),...crop.data.slice(-4,-2)],[120,60,40,20,159,79])
+const sheep=answer([[17,[.1,.4,.4,.2],4.5]])
+const near=answer([[12,[0,.2,.5,.6]]])
+const found=closer(sheep,near)
+assert.deepEqual([found.subject,found.full],[12,false])
+const at=(u,v)=>found.labels[Math.floor(v*map)*map+Math.floor(u*map)]
+assert.deepEqual([at(.3,.5),at(.3,.35),at(.45,.6)],[12,12,12],'Inside the closer look')
+assert.deepEqual([at(.6,.5),at(.3,.25),at(.9,.9)],[0,0,0],'Around the animal')
+assert.equal(at(.15,.5),12,'The part outside the closer look belongs to the same animal')
+assert.equal(found.coverage,found.labels.filter(v=>v===12).length/map**2)
+assert.ok(settled(found))
+// Anything but one clear pet leaves the first look alone.
+assert.ok(closer(faint,answer([[13,centre]]))===faint)
+assert.ok(closer(faint,answer([]))===faint)
+assert.ok(closer(faint,answer([[12,[0,.2,.5,.6]],[15,[.7,.2,.2,.6]]]))===faint,'Someone in the closer look')
+assert.ok(closer(faint,answer([[12,[0,.2,.4,.6]],[12,[.6,.2,.4,.6]]]))===faint)
+assert.ok(closer(faint,answer([[12,[.4,.4,.25,.25]]]))===faint)
+// A cat too small to settle the first look must not turn into a part of the dog.
+const corner=answer([[8,[0,.3,.12,.34]],[12,centre,2.5]])
+assert.ok(unsure(corner) && corner.subject===8)
+const both=closer(corner,answer([[12,[.3,.2,.5,.6]]]))
+assert.ok(both.full && both.labels===corner.labels,'The cat at the edge stays')
+
+// Which networks run, and in what order. The answers are drawn by hand.
+async function order(first,second,{milliseconds=10,outline=centre}={}) {
+  const calls=[]
+  let clock=0
+  const stub=(text,name)=>{
+    assert.equal(text.split(name).length,2,name)
+    return text.replace(name,name+' return network(...arguments)\n')
+  }
+  const network=(model,photo)=>{
+    if(typeof photo==='number' || photo===undefined) return {side:model==='outline' ? photo : map}
+    calls.push(model.side)
+    clock+=milliseconds
+    if(model.side===map) return logitsOf(calls.length===1 ? first : second)
+    const out=new Float32Array(model.side**2*4).fill(-6)
+    for(let i=0;i<model.side**2;i++) if(inside(outline,(i%model.side+.5)/model.side,(Math.floor(i/model.side)+.5)/model.side)) out[i*4]=6
+    return out
+  }
+  const text=stub(stub(source,'function decode(buffer, saliencySide=160) {'),'function cpu(model,rgb) {')
+  const {analyze}=new Function('self','performance','network',text+'\nreturn LittleSubject')({navigator:{}},{now:()=>clock},network)()
+  const white={width:40,height:40,data:new Uint8ClampedArray(40*40*4).fill(255)}
+  const result=await analyze(white,'names','outline')
+  return [calls.join(' '),result.subject,result.full,result.source,result.backend].join(', ')
+}
+async function flow() {
+  const faint=[[12,centre,2.5]], clear=[[12,[.2,.2,.6,.6]]]
+  assert.equal(await order([[12,centre]],[]),'257, 12, false, semantic, cpu')
+  assert.equal(await order(faint,clear),'257 257 160, 12, false, saliency, cpu','The closer look names, the outline model cuts')
+  assert.equal(await order(faint,[]),'257 257 160, 21, false, saliency, cpu')
+  assert.equal(await order(faint,clear,{milliseconds:2500}),'257 160, 21, false, saliency, cpu','No second look on a slow device')
+  assert.equal(await order([[8,[0,.3,.12,.34]],...faint],clear),'257 257, 8, true, semantic, cpu','An outline would erase the cat at the edge')
+  assert.equal(await order(faint,clear,{outline:[0,0,0,0]}),'257 257 160, 12, false, semantic, cpu','No outline found')
+  assert.equal(await order([[12,[.05,.2,.4,.6]],[12,[.6,.3,.3,.4]]],clear),'257, 12, true, semantic, cpu')
+  console.log('Subject decisions passed.')
+}
+flow().catch(err=>{console.error(err);process.exitCode=1})

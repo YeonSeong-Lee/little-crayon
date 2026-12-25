@@ -507,7 +507,8 @@ function LittleImagine() {
   function caricature({box,isolated,person,focal,kind},silliness,seed) {
     const t=silliness/100, cute=Math.min(1,2*t), silly=Math.max(0,2*t-1)
     const [left,top,bw,bh]=box, size=Math.min(bw,bh), nature=temperaments[kind]
-    const rand=painter.random(seed+409), side=rand()<.5 ? -1 : 1, phase=rand()*Math.PI*2
+    // Mix the seed first: nearby seeds otherwise start alike and always lean one way.
+    const rand=painter.random(Math.imul(seed,65537)+409), side=rand()<.5 ? -1 : 1, phase=rand()*Math.PI*2
     const reach=limit(focal.r*2.3,size*.2,size*.7)
     const swell=nature.grow[0]*cute+(nature.grow[1]-nature.grow[0])*silly
     // Only what is really long gets shorter; a car seen from the front already is.

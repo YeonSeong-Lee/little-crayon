@@ -350,12 +350,39 @@ function LittleSubject() {
     }
   }
 
+  // The animal generator draws one dog, cat or bird. DeepLab also knows horses,
+  // sheep and cows, and sometimes takes a dog for one of them.
+  const pets=[3,8,12], animals=[3,8,10,12,13,17]
+
+  // Two animals that do not touch: drawing one of them would erase the other.
+  function apart(labels,side) {
+    const seen=new Uint8Array(labels.length), queue=new Uint32Array(labels.length)
+    let bodies=0
+    for(let i=0;i<labels.length;i++) {
+      if(seen[i] || !animals.includes(labels[i])) continue
+      queue[0]=i
+      seen[i]=1
+      let count=1
+      for(let t=0;t<count;t++) {
+        const p=queue[t]
+        for(const q of [p-side,p+side,p-1,p+1]) {
+          if(seen[q] || !animals.includes(labels[q]) || Math.abs(q%side-p%side)>1) continue
+          seen[q]=1
+          queue[count++]=q
+        }
+      }
+      if(count>labels.length*.026) bodies++
+    }
+    return bodies>1
+  }
+
   // Match DeepLab's final align_corners interpolation before choosing a class.
   // Only a small class map and a confidence map need to travel back to the UI.
   function segment(logits) {
     const side=257, labels=new Uint8Array(side*side), confidence=new Uint8Array(side*side)
     const scores=new Float32Array(21)
     const counts=new Uint32Array(21), totals=new Float32Array(21)
+    let animal=0, person=0
     for(let y=0;y<side;y++) for(let x=0;x<side;x++) {
       const x0=Math.min(31,x>>3), y0=Math.min(31,y>>3)
       const u=x/8-x0, v=y/8-y0, start=(y0*33+x0)*24
@@ -371,6 +398,8 @@ function LittleSubject() {
       let total=0
       for(let c=0;c<21;c++) total+=Math.exp(scores[c]-max)
       const prob=1/total
+      for(const c of animals) animal+=Math.exp(scores[c]-max)*prob
+      person+=Math.exp(scores[15]-max)*prob
       labels[y*side+x]=best
       confidence[y*side+x]=Math.round(255*prob)
       counts[best]++
@@ -384,10 +413,54 @@ function LittleSubject() {
     }
     const coverage=subject?counts[subject]/(side*side):0
     const others=subject ? side*side-counts[0]-counts[subject]-counts[11] : 0
-    // Keep the composition when more than one kind of subject shares the frame.
+    // Keep the composition when more than one subject shares the frame.
+    const pair=apart(labels,side)
     const full=!subject || subject===15 || others>side*side*.07 ||
-      counts[15]>side*side*.026 || coverage<.045
-    return {side,labels,confidence,subject,coverage,full,source:'semantic'}
+      counts[15]>side*side*.026 || coverage<.045 || pets.includes(subject) && pair
+    const company=pair || animals.filter(c=>counts[c]>side*side*.026).length>1
+    // Average probabilities also reveal what no single pixel is sure about.
+    animal/=side*side
+    person/=side*side
+    return {side,labels,confidence,subject,coverage,full,source:'semantic',company,animal,person}
+  }
+
+  // A pet on a sofa may fill too little of 257 pixels to be named. Look again at
+  // the middle of the photo, but only at a likely lone animal without its owner.
+  const inset=.2
+  function unsure(known) {
+    return !settled(known) && !known.company && known.animal>=.01 && known.person<=.01
+  }
+  function middle({data,width:w,height:h}) {
+    const left=Math.floor(w*inset), top=Math.floor(h*inset)
+    const width=Math.max(1,w-2*left), height=Math.max(1,h-2*top)
+    const out=new Uint8ClampedArray(width*height*4)
+    for(let y=0;y<height;y++) {
+      const start=((top+y)*w+left)*4
+      out.set(data.subarray(start,start+width*4),y*width*4)
+    }
+    return {data:out,width,height}
+  }
+
+  // Put the closer look back where it was taken. Beyond its border, whatever
+  // looked like any animal at first belongs to the same one.
+  function closer(known,near) {
+    const {side,subject}=near
+    if(!pets.includes(subject) || near.full || near.coverage<.1) return known
+    const labels=new Uint8Array(side*side), confidence=new Uint8Array(side*side)
+    let count=0
+    for(let y=0;y<side;y++) for(let x=0;x<side;x++) {
+      const i=y*side+x
+      const u=Math.floor(((x+.5)/side-inset)/(1-2*inset)*side)
+      const v=Math.floor(((y+.5)/side-inset)/(1-2*inset)*side)
+      const inside=u>=0 && u<side && v>=0 && v<side
+      const from=inside?near:known, k=inside?v*side+u:i
+      labels[i]=!inside && animals.includes(from.labels[k]) ? subject : from.labels[k]
+      confidence[i]=from.confidence[k]
+      if(labels[i]===subject) count++
+    }
+    // An animal seen at first may still stand apart from the one in the middle.
+    if(apart(labels,side)) return {...known,full:true,company:true}
+    return {...near,labels,confidence,coverage:count/(side*side),backend:known.backend}
   }
 
   // Class 21 means a foreground with no assigned name. A low-contrast or
@@ -424,9 +497,10 @@ function LittleSubject() {
 
   // DeepLab knows names and U²-NetP knows outlines. A clearly named animal goes
   // straight to the animal generator and a large person keeps the composition,
-  // so neither needs the second model.
-  function settled({subject,full,coverage}) {
-    return subject===15 ? coverage>=.12 : [3,8,12].includes(subject) && !full
+  // so neither needs the second model. Nor does a pet with company: a finer
+  // outline would not change the decision to draw the whole photo.
+  function settled({subject,full,coverage,company}) {
+    return subject===15 ? coverage>=.12 : pets.includes(subject) && (!full || !!company)
   }
 
   // Keep the finer outline, and the name too if both models mean the same thing.
@@ -497,6 +571,7 @@ function LittleSubject() {
   }
 
   async function analyze(image,buffer,saliency) {
+    const start=performance.now()
     const model=decode(buffer)
     const rgb=prepare(image)
     let logits,backend='cpu'
@@ -507,8 +582,19 @@ function LittleSubject() {
       } catch { /* Device unavailable or lost. Keep the image local. */ }
     }
     if (!logits) logits=cpu(model,rgb)
-    const known={...segment(logits),backend}
-    if(!saliency || settled(known)) return known
+    const first={...segment(logits),backend}
+    let known=first
+    // A slow device needs the rest of its time for the outline and the drawing.
+    if(unsure(known) && performance.now()-start<2500) {
+      try {
+        const crop=prepare(middle(image))
+        const near=segment(backend==='webgpu' ? await gpu(model,crop) : cpu(model,crop))
+        known=closer(first,near)
+      } catch { /* Keep the first look. */ }
+    }
+    // The closer look ends at its border, so its animal still needs an outline.
+    // If it found company instead, an outline would leave only one of the two.
+    if(!saliency || settled(first) || known!==first && known.full) return known
     const alpha=alphaMask(image)
     if(alpha) return combine(known,{...alpha,backend})
     try {
@@ -516,5 +602,5 @@ function LittleSubject() {
     } catch { /* Keep the first result if the optional model fails. */ }
     return known
   }
-  return {analyze,decode,prepare,prepareSaliency,cpu,gpu,segment,foreground,settled,combine}
+  return {analyze,decode,prepare,prepareSaliency,cpu,gpu,segment,foreground,settled,combine,unsure,middle,closer}
 }
