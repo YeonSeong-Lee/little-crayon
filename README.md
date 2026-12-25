@@ -1,6 +1,8 @@
 # 꼬마손
 
-[브라우저에서 바로 써 보기](https://yeonseong-lee.github.io/little-crayon/)
+[브라우저에서 바로 써 보기](https://yeonseong-lee.github.io/little-crayon/) · [소개 영상 보기 (32초)](https://youtu.be/hobjPlp-Qx8)
+
+[![소개 영상 보기: 왼쪽은 고양이 사진, 오른쪽은 그 사진을 하찮음 100%로 그린 크레용 낙서. “일단, 하찮게.”](docs/video.jpg)](https://youtu.be/hobjPlp-Qx8)
 
 `index.html`을 브라우저에서 직접 연다. 약 4.5MB인 이 파일에 인식 모델, 생성 모델, 크레용 붓, 예시 사진, 글꼴과 스킬 ZIP이 들어 있다. 웹 서버를 켜거나 프로그램을 설치할 필요가 없다.
 
