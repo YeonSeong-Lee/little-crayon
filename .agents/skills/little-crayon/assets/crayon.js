@@ -87,7 +87,10 @@ function LittleCrayon() {
       // In portraits, bright neutral patches can also be highlights on a face.
       // Use a soft rose pencil there to avoid blue bands on a nose or cheek.
       const highlight = guard === 1 ? gray*step(.67,.86,L) : 0
-      const dusk = gray > .5 ? mix(L < .42 ? 305 : L < .76 ? 285 : 248, 350, highlight) : toward(h,295,(16+34*k)*calm)
+      // Violet shading turns brown into plum, so wood and chocolate take little of it.
+      const earth = step(15,30,h) * (1-step(85,105,h)) * (1-step(.66,.78,L))
+      const dusk = gray > .5 ? mix(L < .42 ? 305 : L < .76 ? 285 : 248, 350, highlight) :
+        toward(h,295,mix(16+34*k,8,earth)*calm)
       const body = paper || night > .99 ? (Array.isArray(c) ? rgb(c) : c) :
         ink(L, C*(1 + .2*k*calm*(1-step(.08,.2,C))) + .012*k*gray,
           gray > .5 ? h + hueDelta(h,L > .6 ? 80 : 280)*k :
@@ -615,10 +618,8 @@ function LittleCrayon() {
     const sat = Math.max(r,g,b) - Math.min(r,g,b)
     const vivid = sat < 12 ? .86 : sat < 48 ? 1.91 : 1.53
     const color = [r,g,b].map((v,k) => clamp(light+(v-val)*vivid, [33,35,40][k], [255,247,241][k]))
-    if (warm && g < r*.72) {
-      color[0]=Math.min(252,color[0]+22)
-      color[2]=Math.max(65,color[2])
-    }
+    // Lifting the blue of a dark warm color would make brown crimson.
+    if (warm) color[2]=clamp(light+(b-val)*vivid,16,241)
     if (g > b*1.21 && g > r*.93) {
       color[1]=Math.min(219,color[1]+16)
       color[0]=Math.max(50, color[0]-11)

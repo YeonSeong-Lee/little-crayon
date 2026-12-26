@@ -46,6 +46,15 @@ for(const [fx,fy,r] of [[.5,.36,.22],[.15,.1,.1],[.8,.9,.4]]) for(const seed of 
   cases++
 }
 
+// Every redraw adds 173 to the seed. Objects must not lean the same way each time.
+const upright={kind:'compact',box:[0,0,100,100],isolated:true,person:false,focal:{x:50,y:40,r:20}}
+const leans=Array.from({length:20},(_,i)=>{
+  const map=caricature(upright,50,739+173*i)
+  return map(50,0)[0]<map(50,100)[0]
+})
+const left=leans.filter(Boolean).length
+assert.ok(left>=5 && left<=15,`${left} of 20 redraws lean left`)
+
 // The silhouette decides, and a known class refines it.
 const block=(w,h)=>({box:[0,0,w,h],isolated:true,outline:[[[0,0],[w,0],[w,h],[0,h]]]})
 assert.equal(temperament(block(40,120),21),'tall')
