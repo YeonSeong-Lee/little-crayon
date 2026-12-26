@@ -5,6 +5,7 @@ colorFrom: yellow
 colorTo: blue
 sdk: static
 app_file: index.html
+thumbnail: "https://huggingface.co/{{repo}}/resolve/main/examples.png"
 short_description: 사진을 브라우저에서 귀여운 크레용 낙서로 바꿔요.
 models:
   - {{repo}}
@@ -22,3 +23,11 @@ tags:
 이 정적 데모는 인식 모델과 생성 모델을 HTML 안에 담았습니다. 사진은 브라우저에서만 처리합니다. 웹페이지를 내려받은 뒤에는 인터넷 없이도 그림을 그릴 수 있습니다.
 
 [모델과 사용법](https://huggingface.co/{{repo}}) · [오프라인용 HTML 받기](https://huggingface.co/spaces/{{repo}}/resolve/main/index.html?download=true)
+
+## English
+
+Little Crayon turns a photo into a playful crayon drawing. Pick a sample or add your own photo, then open **원본 비교** (Compare with original) and drag the blue divider to see the photo and drawing side by side. Adjust **하찮음** (Silliness) for more exaggerated shapes and **색감** (Colorfulness) for brighter colors, then save the drawing as a PNG.
+
+Your photos are processed in your browser. The downloadable HTML includes the models and works offline.
+
+[Model card and usage](https://huggingface.co/{{repo}}) · [Download the offline demo](https://huggingface.co/spaces/{{repo}}/resolve/main/index.html?download=true)

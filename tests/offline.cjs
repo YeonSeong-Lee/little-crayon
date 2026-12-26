@@ -431,11 +431,25 @@ async function test(browserType) {
     await page.locator('[data-open=help]').click()
     assert.equal(await page.locator('#help').isVisible(),true)
     await page.locator('#help .solid').click()
-    await page.locator('nav a').click()
+    await page.locator('nav a[href="#skill"]').click()
     await page.locator('[data-open=install]').click()
     await page.locator('#install .solid').click()
     const [zip]=await Promise.all([page.waitForEvent('download'),page.locator('a[download]').click()])
     assert.equal((await bytes(zip)).equals(fs.readFileSync(path.join(root,'little-crayon.zip'))),true,'Embedded skill must match the package')
+    // Switching languages relabels the page without losing the drawing.
+    const beforeSwitch=await fingerprint(page), level=await page.locator('#silliness').inputValue()
+    await page.locator('#language').click()
+    assert.equal(await page.locator('html').getAttribute('lang'),'en')
+    assert.equal(await page.locator('#title .sr-only').innerText(),'First, make it silly.')
+    assert.equal(await page.locator('#save span').innerText(),'Save drawing')
+    for(const width of [320,390,768,1440]) {
+      await page.setViewportSize({width,height:850})
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'English overflow '+width)
+    }
+    await page.locator('#language').click()
+    assert.equal(await page.locator('html').getAttribute('lang'),'ko')
+    assert.equal(await page.locator('#silliness').inputValue(),level)
+    assert.ok(await fingerprint(page)===beforeSwitch,'Switching languages must keep the drawing')
     for(const width of [320,390,490,620,691,768,921,1024,1440]) {
       await page.setViewportSize({width,height:850})
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'overflow '+width)

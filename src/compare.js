@@ -83,8 +83,8 @@ function LittleComparison(getPhoto,applyLevel) {
 
   function moveDivider() {
     stage.style.setProperty('--split',split.value+'%')
-    const names=againstPhoto ? ['원본 사진','그림'] : ['왼쪽 그림','오른쪽 그림']
-    split.setAttribute('aria-valuetext',names[0]+' 영역 '+split.value+'%, '+names[1]+' 영역 '+(100-split.value)+'%')
+    const names=againstPhoto ? [littleText('원본 사진'),littleText('그림')] : [littleText('왼쪽 그림'),littleText('오른쪽 그림')]
+    split.setAttribute('aria-valuetext',names[0]+(littleEnglish?' ':' 영역 ')+split.value+'%, '+names[1]+(littleEnglish?' ':' 영역 ')+(100-split.value)+'%')
   }
   function updatePictures() {
     // Use the exact input pixels and finished drawing. Neither depends on
@@ -95,7 +95,7 @@ function LittleComparison(getPhoto,applyLevel) {
     const ready=Boolean(a && b)
     stage.setAttribute('aria-busy',String(!ready))
     split.disabled=!ready
-    $('compare-status').textContent=ready?'':worker?'비교할 그림을 그리는 중…':'미리보기를 만들지 못했어요. 아래에서 강도를 골라 직접 그려 보세요.'
+    updateStatus()
     if (!ready) return
     for (const [id,source] of [['left-picture',a],['right-picture',b]]) {
       const canvas=$(id)
@@ -106,12 +106,18 @@ function LittleComparison(getPhoto,applyLevel) {
       else ctx.drawImage(source,0,0)
     }
   }
-  function choosePair() {
+  function updateStatus() {
+    $('compare-status').textContent=!split.disabled?'':worker?littleText('비교할 그림을 그리는 중…'):littleText('미리보기를 만들지 못했어요. 아래에서 강도를 골라 직접 그려 보세요.')
+  }
+  function updatePairLabels() {
     for (const [side,other,id] of [[left,right,'apply-left'],[right,left,'apply-right']]) {
       for (const option of side.options) option.disabled=!againstPhoto && option.value===other.value
       const unchanged=current===null || Number(side.value)===current
-      $(id).textContent=againstPhoto && unchanged ? '그림으로 돌아가기' : side.value+'% 적용'
+      $(id).textContent=againstPhoto && unchanged ? littleText('그림으로 돌아가기') : littleEnglish ? 'Apply '+side.value+'%' : side.value+'% 적용'
     }
+  }
+  function choosePair() {
+    updatePairLabels()
     if (!againstPhoto) split.value=50
     moveDivider()
     updatePictures()
@@ -153,5 +159,11 @@ function LittleComparison(getPhoto,applyLevel) {
       if (current!==null && Number(select.value)!==current) applyLevel(Number(select.value))
     }
   }
+  document.addEventListener('crayonlanguagechange', () => {
+    if (!dialog.open) return
+    updatePairLabels()
+    moveDivider()
+    updateStatus()
+  })
   return {prepare,reset,draft,finishDraft,stop}
 }

@@ -80,7 +80,7 @@ flowchart TD
 ## 스킬과 개발 환경
 
 - `little-crayon.zip`의 `little-crayon` 폴더를 프로젝트의 `.agents/skills/`에 넣고 Codex에서 프로젝트를 다시 연다. 예를 들어 `$little-crayon으로 이 강아지를 크레용 낙서 두 장으로 그려 줘.`라고 요청한다.
-- 홈페이지와 스킬은 `.agents/skills/little-crayon/assets/`를 공유한다. 화면은 `src/`에서 수정한다. Node.js와 시스템 `zip`이 있으면 `rtk proxy node build.mjs`로 HTML과 ZIP을 만든다. 홈페이지는 스킬 ZIP에서 모델 세 파일을 읽으므로 가중치가 중복되지 않는다.
+- 홈페이지와 스킬은 `.agents/skills/little-crayon/assets/`를 공유한다. 화면은 `src/`에서 수정한다. 화면의 한국어 문구를 바꾸면 `src/language.js`의 영어 번역도 함께 고친다. Node.js와 시스템 `zip`이 있으면 `rtk proxy node build.mjs`로 HTML과 ZIP을 만든다. 홈페이지는 스킬 ZIP에서 모델 세 파일을 읽으므로 가중치가 중복되지 않는다.
 - Playwright와 Chromium이 설치된 환경에서 `rtk proxy pnpm render art/photos/dog.jpg puppy.png imagine 45 on 912 dog`로 변환한다. 선택 인수는 모드, 세밀함, 장식, 시드, 대상, 하찮음 순서다. 기본값은 `auto 45 on 739 auto 50`이다. 하찮음은 `auto`와 `imagine`에서만 지정한다. 강도를 비교하려면 `rtk proxy pnpm render art/photos/dog.jpg puppy-100.png imagine 45 on 912 dog 100`처럼 파일명과 마지막 숫자만 바꾼다. `rtk proxy pnpm render art/photos/cake.jpg cake.png imagine 45 on 739 smile`은 주인공에 표정을 더한다. `object`는 윤곽을 그리며 `scene`은 전체 구도를 그린다. 주인공을 못 찾으면 `scene`으로 전환하고 실제 적용한 결과를 명령줄에 표시한다. 기존 파일은 덮어쓰지 않는다. 상세 옵션은 스킬의 `SKILL.md`에 있다.
 - 모든 모드에서 명령 끝에 `--color 0`부터 `--color 100`까지 정수로 색감을 지정한다. 생략하면 60이다. 예를 들어 `rtk proxy pnpm render art/photos/cake.jpg cake-85.png imagine 45 on 739 smile 90 --color 85`는 하찮음 90에 색감 85를 적용한다. 다른 옵션 없이 `rtk proxy pnpm render art/photos/lake.jpg lake.png --color 0`으로 기존 색을 쓸 수도 있다.
 - `rtk proxy pnpm test`는 Chromium, Firefox, WebKit에서 사진 입력, 그림 밀기, 원본·하찮음 비교와 적용, 색감 조절, 대상 변경, 재생성, 저장, ZIP 다운로드, 모델 실패, 반응형 화면과 외부 요청 유무를 검사한다. Chromium과 Firefox는 오프라인 모드를 사용한다. WebKit은 오프라인 모드에서 로컬 파일까지 차단하므로 HTTP와 HTTPS를 가로채 차단한다. 외부 요청을 시도하면 테스트가 실패한다.

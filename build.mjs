@@ -26,6 +26,7 @@ function range(name) {
 writeFileSync(skill+'.zip',archive)
 const replacements = new Map([
   ['/*STYLES*/',text('src/style.css')],
+  ['/*LANGUAGE*/',text('src/language.js')],
   ['/*RENDERER*/',text(assets+'crayon.js')],
   ['/*SUBJECT*/',text(assets+'subject.js')],
   ['/*SKETCH*/',text(assets+'sketch.js')],

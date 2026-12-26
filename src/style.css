@@ -23,6 +23,8 @@ body {position:relative}
 button,a,input {color:inherit;font:inherit;letter-spacing:inherit;-webkit-tap-highlight-color:transparent}
 button,a {border:0;padding:0;cursor:pointer;background:none;text-decoration:none}
 button:disabled {cursor:wait}
+.skip-link {position:fixed;inset:12px auto auto 12px;z-index:4;padding:10px 14px;background:#fffdf6;color:#164fb0;border-radius:6px}
+.skip-link:not(:focus) {clip-path:inset(50%)}
 :focus-visible {outline:3px solid #2365e2;outline-offset:5px}
 button,.outline,.brand {display:inline-flex;align-items:center;justify-content:center;gap:8px}
 button,.outline,.thumbs img {transition:transform .16s ease,background-color .16s ease,color .16s ease}
@@ -72,7 +74,20 @@ h1 [data-art] {width:100%}
 .frame img,.frame canvas {position:absolute;display:block;width:100%;height:100%;object-fit:contain;inset:0}
 .result .frame {background:#fffdf5}
 .pending {display:none;background:#fffdf2ee;color:#3b3631;font:700 24px var(--hand);padding:6px 15px;border-radius:8px;position:relative}
-.busy .pending {display:block}
+.busy .pending,#options[aria-busy=true] .pending {display:block}
+.pending-stroke {
+  display:block;height:5px;margin:0 2px 5px;border-radius:55% 30% 48% 35%;
+  background:repeating-linear-gradient(-8deg,#ed815a 0 2px,#ffbb77 2px 4px);
+  transform:rotate(-2deg);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .pending-stroke {animation:draw-stroke 1.35s ease-in-out infinite}
+  @keyframes draw-stroke {
+    0% {clip-path:inset(0 100% 0 0)}
+    65%,85% {clip-path:inset(0)}
+    100% {clip-path:inset(0 0 0 100%)}
+  }
+}
 .tape {
   position:absolute;z-index:1;pointer-events:none;
   width:33%;left:34%;height:10%;top:-4.8%;transform:rotate(-7deg);
@@ -88,7 +103,7 @@ h1 [data-art] {width:100%}
 #output {display:contents}
 .scrubbable,.scrubbable #zoom {touch-action:pan-y pinch-zoom;cursor:ew-resize;user-select:none;-webkit-user-select:none}
 #zoom:disabled:has(.draft) {pointer-events:none}
-.busy.draft .pending,#options.draft[aria-busy=true] .large-view::after {display:none}
+.busy.draft .pending,#options.draft[aria-busy=true] .pending {display:none}
 #compare-open {gap:5px;min-height:42px;position:relative;font-size:.88em;letter-spacing:-.055em;isolation:isolate}
 #compare-open::after {content:"";position:absolute;top:calc(50% + .27em);left:1.1em;right:-2px;height:.33em;z-index:-1;background:#ffdf67;transform:rotate(-2deg);border-radius:31% 18% 24% 15%}
 #compare-open .icon {width:1em;height:1em;stroke-width:2.6;color:#2363ce}
@@ -195,7 +210,7 @@ input {accent-color:#2966d3}
 .extras label {display:flex;align-items:center;gap:5px;cursor:pointer}
 .extras input {width:18px;height:18px}
 #options .solid {margin-top:16px}
-#options[aria-busy=true] .large-view::after {content:"쓱쓱 그리는 중…";position:absolute;top:42%;background:#fffdf5ee;padding:6px 16px;border-radius:8px;font:700 25px var(--hand)}
+.large-view .pending {position:absolute;top:50%;transform:translateY(-50%)}
 #compare {width:min(94vw,660px);max-height:96dvh;padding:26px 30px 28px}
 .compare-modes {display:flex;align-items:center;gap:24px;margin-right:38px}
 .compare-modes button {font:700 31px/1 var(--hand);letter-spacing:-.06em;min-height:44px;position:relative;isolation:isolate;color:var(--muted);white-space:nowrap}
@@ -429,4 +444,18 @@ input {accent-color:#2966d3}
   .compare-levels select {padding-inline:5px;min-height:44px}
   .compare-actions {align-self:start;margin-top:8px}
   .compare-actions button {font-size:15px;padding-inline:6px}
+}
+
+:lang(en) #title canvas {display:none}
+:lang(en) #title .sr-only {
+  position:static;width:auto;height:auto;margin:0;overflow:visible;clip-path:none;
+  white-space:normal;font:700 clamp(32px,5.4vw,76px)/1 var(--hand);
+}
+:lang(en) .compare-modes button {font-size:clamp(17px,3.6vw,28px)}
+:lang(en) nav {gap:clamp(4px,1vw,12px)}
+@media (max-width:420px) {
+  :lang(en) header .brand canvas {display:none}
+  :lang(en) header .brand span {font-size:21px}
+  :lang(en) header nav {font-size:12px}
+  :lang(en) header nav .icon {display:none}
 }
