@@ -1,6 +1,7 @@
 ---
 language:
   - ko
+  - en
 pipeline_tag: image-to-image
 tags:
   - webgpu
@@ -30,7 +31,7 @@ inference: false
 
 ## 모델과 실행 방식
 
-자체 학습한 **KCF2**는 사진의 특징과 하찮음 값을 받아 밑그림 좌표와 붓 설정을 생성하는 두 개의 조건부 플로 매칭 신경망입니다. 12단계에 걸쳐 동물은 108개 점을, 다른 그림은 닫힌 윤곽의 32개 점에 대한 이동량을 만듭니다. 브라우저가 이 점들을 곡선으로 잇고 캔버스에 크레용 획을 겹쳐 칠합니다.
+자체 학습한 **KCF2**는 사진의 특징과 하찮음 값을 받아 밑그림 좌표와 붓 설정을 생성하는 두 개의 조건부 플로 매칭 신경망입니다. 학습 파라미터는 총 **310,176개(약 0.31M)**이며, 동물 모델에 249,820개, 윤곽 모델에 60,356개가 있습니다. 12단계에 걸쳐 동물은 108개 점을, 다른 그림은 닫힌 윤곽의 32개 점에 대한 이동량을 만듭니다. 브라우저가 이 점들을 곡선으로 잇고 캔버스에 크레용 획을 겹쳐 칠합니다.
 
 | 구성 | 파일 | 역할 |
 | --- | --- | --- |
@@ -65,3 +66,25 @@ KCF2의 두 신경망은 각각 하찮음만 다른 합성 스케치 98,304쌍�
 - 입력은 최대 25MB, 4,800만 화소입니다. 출력은 원본 비율을 유지하며 긴 쪽을 1,600픽셀로 맞춥니다. 투명한 부분은 종이색으로 채웁니다.
 - [KCF2 모델 설명](./assets/SKETCH.txt) · [DeepLab v3 출처와 변경 내역](./assets/MODEL.txt) · [U²-NetP 출처와 변경 내역](./assets/SALIENCY.txt) · [두 인식 모델에 적용되는 Apache 2.0](./assets/Apache-2.0.txt)
 - 예시 원본은 Pexels의 [Karen F](https://www.pexels.com/photo/close-up-of-a-dog-12778035/), [René Roa](https://www.pexels.com/photo/strawberry-on-pink-cake-on-plate-18160775/), [Trygve Finkelsen](https://www.pexels.com/photo/red-barn-house-2893177/) 사진입니다. 데모의 ‘사진·글꼴·AI 모델 출처’에서 전체 목록을 볼 수 있습니다.
+
+## English
+
+Little Crayon turns photos into drawings that look like a child made them with crayons. It can redraw pets with oversized heads and short paws, give a cake a smile, or follow the composition of a landscape. From photo selection to PNG export, everything runs on your device.
+
+[Open the browser demo](https://huggingface.co/spaces/{{repo}}) · [Download the offline HTML](https://huggingface.co/spaces/{{repo}}/resolve/main/index.html?download=true) · [Download the KCF2 weights](./assets/sketch.bin)
+
+### Try the demo
+
+Choose a sample or add a photo. Use **하찮음** (Silliness) to exaggerate proportions or simplify outlines, and **색감** (Colorfulness) to adjust the colors while keeping the same sketch. Select **원본 비교** (Compare with original) and drag the divider to compare the photo and drawing. Save your favorite result as a PNG.
+
+### How the model works
+
+KCF2 uses two conditional flow-matching networks to generate animal sketches and closed contours from photo features and the silliness setting. KCF2 has **310,176 trained parameters (about 0.31M)** in total, with 249,820 in the animal network and 60,356 in the contour network. The browser joins the predicted points into curves and layers textured crayon strokes on a canvas. MediaPipe DeepLab v3 recognizes common subjects, and U²-NetP estimates salient regions for other subjects. Inference uses WebGPU where available and falls back to the CPU.
+
+The KCF2 networks were trained on synthetic sketches. A check using 72 animal conditions and 72 contour conditions confirmed that exaggeration increased with the silliness setting. The check measured geometry, and photo recognition accuracy and drawing preference were outside its scope.
+
+### Offline use and limitations
+
+Open the standalone HTML file to run the demo without a network connection. For local batch rendering, use the command above. For integration, see the [skill guide](./SKILL.md) and [model notes](./assets/SKETCH.txt).
+
+Multiple animals may be combined into one, and the model can invent paws or body parts outside the original frame. Use **사진대로** (Follow photo) to preserve the composition. Input is limited to 25 MB and 48 megapixels. Output preserves the aspect ratio with a 1,600-pixel long edge.

@@ -6,10 +6,18 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <title>꼬마손 · 일단, 하찮게.</title>
   <meta name="description" content="사진을 아이가 그린 듯한 크레용 그림으로 바꿔 보세요. 사진은 브라우저 안에서만 처리하고 PNG로 저장할 수 있어요.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cg transform='rotate(32 24 24)'%3E%3Cpath fill='%23f23b2d' d='M14 12 20 2h8l6 10v32H14z'/%3E%3Cpath fill='%23ffaaa4' d='M14 16h20v24H14z'/%3E%3Cpath stroke='%232c282a' stroke-width='3' d='M14 18h20M14 38h20'/%3E%3C/g%3E%3C/svg%3E">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="꼬마손 · Little Crayon">
+  <meta property="og:description" content="사진을 브라우저에서 크레용 그림으로 바꿔 보세요. Turn photos into playful crayon drawings.">
+  <meta property="og:image" content="https://huggingface.co/seongyle/little-crayon/resolve/main/examples.png">
+  <meta property="og:image:alt" content="Original photos alongside Little Crayon drawings">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://huggingface.co/seongyle/little-crayon/resolve/main/examples.png">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2048%2048'%3E%3Cg%20transform='rotate(32%2024%2024)'%3E%3Cpath%20fill='%23f23b2d'%20d='M14%2012%2020%202h8l6%2010v32H14z'/%3E%3Cpath%20fill='%23ffaaa4'%20d='M14%2016h20v24H14z'/%3E%3Cpath%20stroke='%232c282a'%20stroke-width='3'%20d='M14%2018h20M14%2038h20'/%3E%3C/g%3E%3C/svg%3E">
   <style>/*STYLES*/</style>
 </head>
 <body>
+  <a class="skip-link" href="#main">본문 바로가기</a>
   <svg id="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <symbol id="book" viewBox="0 0 24 24"><path d="M12 6C8 3 4 4 2 4v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-4-1-7 0-10 2Zm0 0v14"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></symbol>
@@ -26,11 +34,12 @@
       <canvas data-art="brand" width="58" height="62" aria-hidden="true"></canvas><span>꼬마손</span>
     </a>
     <nav aria-label="안내">
-      <button type="button" data-open="help"><svg class="icon"><use href="#book"/></svg>사용 방법</button>
-      <a class="outline" href="#skill"><svg class="icon"><use href="#down"/></svg>스킬 받기</a>
+      <a id="language" href="?lang=en" lang="en">English</a>
+      <button type="button" data-open="help" aria-haspopup="dialog" aria-controls="help"><svg class="icon" aria-hidden="true"><use href="#book"/></svg>사용 방법</button>
+      <a class="outline" href="#skill"><svg class="icon" aria-hidden="true"><use href="#down"/></svg>스킬 받기</a>
     </nav>
   </header>
-  <main>
+  <main id="main" tabindex="-1">
     <section id="top" aria-labelledby="title">
       <div class="decor" aria-hidden="true">
         <canvas data-art="sun" width="168" height="160"></canvas>
@@ -50,17 +59,17 @@
       <div class="board">
         <button type="button" class="print source" data-pick aria-label="원본 사진 바꾸기">
           <span class="tape" aria-hidden="true"></span>
-          <span class="frame"><img id="original" alt="잔디밭에서 웃는 강아지"></span>
+          <span class="frame"><img id="original" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="잔디밭에서 웃는 강아지"></span>
           <span class="caption">원본 사진</span>
         </button>
         <canvas data-art="arrow" width="142" height="100" aria-hidden="true"></canvas>
         <div class="print result">
           <span class="tape" aria-hidden="true"></span>
           <div id="scrub">
-            <button class="frame" id="zoom" type="button" aria-label="크레용 그림 크게 보고 설정 바꾸기" disabled>
+            <button class="frame" id="zoom" type="button" aria-haspopup="dialog" aria-controls="options" aria-label="크레용 그림 크게 보고 설정 바꾸기" disabled>
               <span id="output">
                 <canvas id="drawing" role="img" aria-label="크레용으로 변환한 그림"></canvas>
-                <span class="pending">쓱쓱 그리는 중…</span>
+                <span class="pending">쓱쓱 그리는 중…<span class="pending-stroke" aria-hidden="true"></span></span>
               </span>
               <svg class="icon fullscreen" aria-hidden="true"><use href="#expand"/></svg>
             </button>
@@ -69,7 +78,7 @@
             <button type="button" id="compare-open" data-compare aria-haspopup="dialog" aria-controls="compare" disabled>
               <svg class="icon" aria-hidden="true"><use href="#compare-icon"/></svg>원본 비교
             </button>
-            <button type="button" id="sample-reroll" disabled><svg class="icon"><use href="#again"/></svg>다시 그리기</button>
+            <button type="button" id="sample-reroll" disabled><svg class="icon" aria-hidden="true"><use href="#again"/></svg>다시 그리기</button>
           </div>
         </div>
       </div>
@@ -110,9 +119,9 @@
         </div>
         <p class="drop-note"><span>또는 사진을 여기로 끌어다 놓으세요</span><span>JPG · PNG · WebP 등 · 최대 25MB</span></p>
         <div class="editing" hidden>
-          <button type="button" data-pick><svg class="icon"><use href="#image"/></svg>사진 바꾸기</button>
-          <button type="button" data-open="options"><svg class="icon"><use href="#tune"/></svg>그림 설정</button>
-          <button type="button" id="reroll"><svg class="icon"><use href="#again"/></svg>다시 그리기</button>
+          <button type="button" data-pick><svg class="icon" aria-hidden="true"><use href="#image"/></svg>사진 바꾸기</button>
+          <button type="button" data-open="options" aria-haspopup="dialog" aria-controls="options"><svg class="icon" aria-hidden="true"><use href="#tune"/></svg>그림 설정</button>
+          <button type="button" id="reroll"><svg class="icon" aria-hidden="true"><use href="#again"/></svg>다시 그리기</button>
         </div>
         <p id="error" role="alert" hidden></p>
         <p id="status" class="sr-only" role="status"></p>
@@ -140,8 +149,8 @@
         <h2 id="skill-title">꼬마손 스킬 받기</h2>
         <p>내가 만드는 앱에도 이 화풍을 쓰고 싶다면<br>Codex에 꼬마손 스킬을 추가해 보세요.</p>
         <p>하찮음을 높이면 강아지 머리가 커지고 발은 짧아져요. 색감을 올리면 같은 밑그림에 여러 색을 겹쳐 칠해요.</p>
-        <a class="outline" href="__ZIP__" data-weights="__WEIGHTS_RANGE__" data-saliency="__SALIENCY_RANGE__" data-sketch="__SKETCH_RANGE__" download="little-crayon.zip"><svg class="icon"><use href="#down"/></svg>스킬 다운로드<span>ZIP</span></a>
-        <button type="button" class="link" data-open="install">설치 방법</button>
+        <a class="outline" href="__ZIP__" data-weights="__WEIGHTS_RANGE__" data-saliency="__SALIENCY_RANGE__" data-sketch="__SKETCH_RANGE__" download="little-crayon.zip"><svg class="icon" aria-hidden="true"><use href="#down"/></svg>스킬 다운로드<span>ZIP</span></a>
+        <button type="button" class="link" data-open="install" aria-haspopup="dialog" aria-controls="install">설치 방법</button>
       </div>
       <div class="memo">
         <span class="tape"></span>
@@ -154,11 +163,11 @@
   <footer>
     <span>꼬마손</span>
     <!--HUB_MODEL-->
-    <button type="button" data-open="credits">사진·글꼴·AI 모델 출처</button>
+    <button type="button" data-open="credits" aria-haspopup="dialog" aria-controls="credits">사진·글꼴·AI 모델 출처</button>
   </footer>
 
   <dialog id="help" aria-labelledby="help-title">
-    <button type="button" class="close" aria-label="닫기" data-close><svg class="icon"><use href="#close"/></svg></button>
+    <button type="button" class="close" aria-label="닫기" data-close><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
     <h2 id="help-title">어떻게 그리나요?</h2>
     <ol>
       <li><b>사진을 골라요.</b> 사진을 끌어 놓거나 붙여 넣어도 돼요. JPG, PNG, WebP, BMP와 브라우저가 열 수 있는 AVIF, HEIC, HEIF를 지원해요.</li>
@@ -174,7 +183,7 @@
     <button type="button" class="solid" data-close>알겠어요</button>
   </dialog>
   <dialog id="install" aria-labelledby="install-title">
-    <button type="button" class="close" aria-label="닫기" data-close><svg class="icon"><use href="#close"/></svg></button>
+    <button type="button" class="close" aria-label="닫기" data-close><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
     <h2 id="install-title">스킬 설치 방법</h2>
     <ol>
       <li>다운로드한 ZIP 파일의 압축을 풀어요.</li>
@@ -185,7 +194,7 @@
     <button type="button" class="solid" data-close>알겠어요</button>
   </dialog>
   <dialog id="credits" aria-labelledby="credits-title">
-    <button type="button" class="close" aria-label="닫기" data-close><svg class="icon"><use href="#close"/></svg></button>
+    <button type="button" class="close" aria-label="닫기" data-close><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
     <h2 id="credits-title">사진·글꼴·AI 모델 출처</h2>
     <p>예시 사진은 Pexels에서 가져왔어요.</p>
     <ul class="credits">
@@ -203,7 +212,7 @@
   </dialog>
 
   <dialog id="compare" aria-label="그림 비교" aria-describedby="compare-tip">
-    <button type="button" class="close" aria-label="비교 닫기" data-close><svg class="icon"><use href="#close"/></svg></button>
+    <button type="button" class="close" aria-label="비교 닫기" data-close><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
     <div class="compare-modes" role="group" aria-label="비교 방식">
       <button type="button" id="against-photo" aria-pressed="true">원본 비교</button>
       <button type="button" id="against-level" aria-pressed="false">하찮음 비교</button>
@@ -223,7 +232,7 @@
     <div id="comparison" aria-busy="true">
       <canvas id="right-picture" aria-hidden="true"></canvas>
       <canvas id="left-picture" aria-hidden="true"></canvas>
-      <span id="divider" aria-hidden="true"><svg class="icon"><use href="#compare-icon"/></svg></span>
+      <span id="divider" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#compare-icon"/></svg></span>
       <input type="range" min="0" max="100" value="50" id="split" aria-label="비교선 위치" aria-describedby="compare-tip">
       <span id="compare-status" role="status"></span>
     </div>
@@ -233,7 +242,7 @@
     </div>
   </dialog>
   <dialog id="options" aria-labelledby="options-title">
-    <button type="button" class="close" aria-label="닫기" data-close><svg class="icon"><use href="#close"/></svg></button>
+    <button type="button" class="close" aria-label="닫기" data-close><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
     <div class="options-heading">
       <h2 id="options-title">그림 설정</h2>
       <button type="button" data-compare aria-haspopup="dialog" aria-controls="compare" disabled><svg class="icon" aria-hidden="true"><use href="#compare-icon"/></svg>원본 비교</button>
@@ -253,7 +262,7 @@
       </label>
       <small></small>
     </div>
-    <div class="large-view"><canvas id="preview" aria-label="그림 미리보기"></canvas></div>
+    <div class="large-view"><canvas id="preview" role="img" aria-label="그림 미리보기"></canvas><span class="pending">쓱쓱 그리는 중…<span class="pending-stroke" aria-hidden="true"></span></span></div>
     <fieldset>
       <legend class="sr-only">그리는 방법</legend>
       <label id="imagine-mode"><input type="radio" name="mode" value="imagine"><span>AI 낙서</span></label>
@@ -277,11 +286,12 @@
     <label class="range" hidden><span>단순하게</span><input type="range" min="0" max="100" value="45" id="detail" aria-label="세밀함"><span>세밀하게</span></label>
     <div class="extras">
       <label><input id="decorate" type="checkbox" checked>주변에 낙서 그리기</label>
-      <button type="button" id="again-button"><svg class="icon"><use href="#again"/></svg>다시 그리기</button>
+      <button type="button" id="again-button"><svg class="icon" aria-hidden="true"><use href="#again"/></svg>다시 그리기</button>
     </div>
-    <button type="button" class="solid" data-save><svg class="icon"><use href="#down"/></svg>그림 저장하기</button>
+    <button type="button" class="solid" data-save><svg class="icon" aria-hidden="true"><use href="#down"/></svg>그림 저장하기</button>
   </dialog>
   <div id="drag" hidden><span>여기에 사진을 놓아 주세요!</span></div>
+  <script>/*LANGUAGE*/</script>
   <script>/*RENDERER*/</script>
   <script>/*SUBJECT*/</script>
   <script>/*SKETCH*/</script>

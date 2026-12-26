@@ -3,7 +3,7 @@
   const $ = query => document.querySelector(query)
   const all = query => [...document.querySelectorAll(query)]
   const original = $('#original'), drawing = $('#drawing'), preview = $('#preview')
-  const scrub = $('#scrub'), intro = $('#intro-hint'), defaultHint = intro.textContent
+  const scrub = $('#scrub'), intro = $('#intro-hint'), defaultHint = '아이가 그린 듯한 크레용 낙서로!'
   const options = $('#options'), picker = $('#file'), error = $('#error')
   const local = LittleCrayon()
   let photo, previousURL, engine, engineURL, revision = 0, sourceRequest = 0, timer
@@ -12,7 +12,7 @@
   const styleButtons=all('.levels button')
   const levels={silliness:50,colorfulness:60}
   const comparison=LittleComparison(()=>photo,value=>setLevel('silliness',value))
-  let watchdog, analysis=null
+  let watchdog, analysis=null, lastResult, errorMessage
   let seed = 739, mode = 'auto', pending = false
   const defaults = {seed:739, detail:45, mode:'auto',decorate:true}
   const names = {imagine:'AI 낙서',picture:'사진대로',focus:'주인공만',dog:'강아지',cat:'고양이'}
@@ -83,15 +83,16 @@
     $('#output').classList.toggle('busy',value)
     options.setAttribute('aria-busy',String(value))
     $('#zoom').disabled = $('#sample-reroll').disabled = value
-    $('#save span').textContent = value?'그리는 중…':'그림 저장하기'
+    $('#save span').textContent = value?littleText('그리는 중…'):littleText('그림 저장하기')
     all('[data-save],[data-compare]').forEach(el => { el.disabled = value })
     // During the first pass, let recognition finish once. After that the
     // slider remains interactive, even while a prior drawing is being painted.
     for(const control of [...sliders,...styleButtons]) control.disabled=value && !analysis
-    if (value) $('#status').textContent = '그림을 그리고 있어요.'
+    if (value) $('#status').textContent = littleText('그림을 그리고 있어요.')
   }
   function showError(message) {
-    error.textContent = message
+    errorMessage = message
+    error.textContent = littleText(message)
     error.hidden = false
     if (options.open) options.close()
   }
@@ -102,10 +103,13 @@
     $('#portrait-hint').hidden = !portrait
     $('#sketch-hint').hidden = value!=='imagine'
     $('#style-control').hidden = $('#style-options').hidden = value!=='imagine'
-    intro.textContent=value==='imagine'?'그림을 좌우로 밀어 보세요.':defaultHint
     scrub.classList.toggle('scrubbable',value==='imagine')
-    $('#zoom').title=value==='imagine'?'좌우로 밀어 하찮음 바꾸기 · 눌러서 그림 설정':'그림 설정'
     $('.range').hidden = portrait
+    updateModeText()
+  }
+  function updateModeText() {
+    intro.textContent=littleText(mode==='imagine'?'그림을 좌우로 밀어 보세요.':defaultHint)
+    $('#zoom').title=littleText(mode==='imagine'?'좌우로 밀어 하찮음 바꾸기 · 눌러서 그림 설정':'그림 설정')
   }
   function showRecognition(result) {
     const id=analysis?.subject || 0
@@ -116,27 +120,11 @@
     for(const field of all('input[name=mode][value=cat], input[name=mode][value=dog]')) {
       field.parentElement.hidden=Boolean(analysis && ![8,12].includes(id) && !['cat','dog'].includes(result.mode))
     }
-    const label=subjects[id]
-    const object=label && (label.charCodeAt(label.length-1)-0xac00)%28===0 ? '를' : '을'
     const generated=result.mode==='imagine'
-    const animal=result.kind==='animal'
     $('#subject-choice').hidden=!generated
     $('#recognition span').hidden=generated
-    $('#subject option').textContent='자동 · '+(label && !analysis.full?label:'사진 전체')
-    $('#recognition span').textContent = result.fallback ? '기본 그림으로 대신 그렸어요' : label ? label+object+' 찾았어요' :
-      analysis ? '사진 전체를 그렸어요' : '기본 그림 모드'
     const backend=result.backend || analysis?.backend || 'canvas'
-    const runtime=backend==='webgpu'?'WebGPU':'CPU'
-    $('#recognition small').textContent = generated ? '기기 내 생성 · '+runtime :
-      analysis ? '기기 내 인식 · '+runtime : 'AI 인식 꺼짐'
-    $('#sketch-hint').textContent = animal ?
-      '사진의 색과 생김새를 보고, 보이지 않는 몸과 발까지 상상해서 그려요.' :
-      !result.subject ? '사진 전체의 색과 구도를 살려 삐뚤빼뚤 그려요.' :
-      $('#subject').value==='smile' ? '주인공에 눈과 입, 발그레한 두 볼을 그려 줘요.' :
-      '그릴 대상에서 ‘웃는 얼굴’을 고르면 눈과 입을 그려 줘요.'
-    $('.range span:first-child').textContent=animal?'머리 크게':'단순하게'
-    $('.range span:last-child').textContent=animal?'머리 작게':'세밀하게'
-    $('#detail').setAttribute('aria-label',animal?'머리 크기':'세밀함')
+    updateRecognitionText(result)
     $('#imagine-mode').hidden=!window.Worker || !window.OffscreenCanvas
     drawing.dataset.backend=backend
     drawing.dataset.generator=result.kind || ''
@@ -145,7 +133,28 @@
     drawing.dataset.drawnSubject=subjects[result.subject] || ''
     drawing.dataset.recognition=analysis?.backend || ''
     drawing.dataset.mask=analysis?.source || ''
-    drawing.dataset.subject=label
+    drawing.dataset.subject=subjects[id]
+  }
+  function updateRecognitionText(result) {
+    const label=subjects[analysis?.subject || 0]
+    const object=label && (label.charCodeAt(label.length-1)-0xac00)%28===0 ? '를' : '을'
+    const generated=result.mode==='imagine'
+    const animal=result.kind==='animal'
+    $('#subject option').textContent=littleText('자동 · ')+(label && !analysis.full?littleText(label):littleText('사진 전체'))
+    $('#recognition span').textContent = result.fallback ? littleText('기본 그림으로 대신 그렸어요') : label ? (littleEnglish ? 'Detected: '+littleText(label) : label+object+' 찾았어요') :
+      analysis ? littleText('사진 전체를 그렸어요') : littleText('기본 그림 모드')
+    const backend=result.backend || analysis?.backend || 'canvas'
+    const runtime=backend==='webgpu'?'WebGPU':'CPU'
+    $('#recognition small').textContent = generated ? littleText('기기 내 생성 · ')+runtime :
+      analysis ? littleText('기기 내 인식 · ')+runtime : littleText('AI 인식 꺼짐')
+    $('#sketch-hint').textContent = animal ?
+      littleText('사진의 색과 생김새를 보고, 보이지 않는 몸과 발까지 상상해서 그려요.') :
+      !result.subject ? littleText('사진 전체의 색과 구도를 살려 삐뚤빼뚤 그려요.') :
+      $('#subject').value==='smile' ? littleText('주인공에 눈과 입, 발그레한 두 볼을 그려 줘요.') :
+      littleText('그릴 대상에서 ‘웃는 얼굴’을 고르면 눈과 입을 그려 줘요.')
+    $('.range span:first-child').textContent=animal?littleText('머리 크게'):littleText('단순하게')
+    $('.range span:last-child').textContent=animal?littleText('머리 작게'):littleText('세밀하게')
+    $('#detail').setAttribute('aria-label',animal?littleText('머리 크기'):littleText('세밀함'))
   }
   function commit(id,result,canvas) {
     if (id !== revision) return
@@ -157,12 +166,35 @@
     preview.getContext('2d').drawImage(drawing,0,0)
     if (result.mode==='imagine') comparison.finishDraft()
     else comparison.reset()
+    lastResult=result
     showRecognition(result)
     showMode(result.mode)
-    drawing.setAttribute('aria-label',names[mode]+' 방식으로 그린 크레용 그림')
-    $('#status').textContent = names[mode]+' 방식으로 그림을 완성했어요.'
+    updateResultText()
     setBusy(false)
   }
+  function updateResultText() {
+    const name=names[lastResult.mode]
+    drawing.setAttribute('aria-label',littleEnglish ? littleText(name)+' crayon drawing' : name+' 방식으로 그린 크레용 그림')
+    $('#status').textContent = littleEnglish ? littleText(name)+' drawing is ready.' : name+' 방식으로 그림을 완성했어요.'
+  }
+  document.addEventListener('crayonlanguagechange', () => {
+    if (mode !== 'auto') updateModeText()
+    if (lastResult) {
+      updateRecognitionText(lastResult)
+      updateResultText()
+    }
+    $('#save span').textContent=littleText(pending?'그리는 중…':'그림 저장하기')
+    if (pending) $('#status').textContent=littleText('그림을 그리고 있어요.')
+    if (!error.hidden) error.textContent=littleText(errorMessage)
+    const sample=$('[data-sample][aria-pressed=true] img')
+    if (previousURL) original.alt=littleText('내가 선택한 사진')
+    else if (sample) original.alt=sample.alt
+    const own=$('[data-own]')
+    if (own) {
+      own.setAttribute('aria-label',littleText('내 사진으로 돌아가기'))
+      own.firstChild.alt=littleText('내 사진')
+    }
+  })
   function render(delay=0,levelOnly=false) {
     const id = ++revision
     clearTimeout(timer)
@@ -250,7 +282,7 @@
       }
       if (file.size > 25*1024*1024) return showError('25MB 이하 사진을 골라 주세요.')
       input.src = URL.createObjectURL(file)
-      input.alt = '내가 선택한 사진'
+      input.alt = littleText('내가 선택한 사진')
     } else {
       input.src = example.querySelector('img').src
       input.alt = example.querySelector('img').alt
@@ -269,7 +301,7 @@
       return
     }
     original.src = input.src
-    original.alt = input.alt
+    original.alt = file ? littleText('내가 선택한 사진') : example.querySelector('img').alt
     if (previousURL) URL.revokeObjectURL(previousURL)
     previousURL = file ? input.src : null
     $('#choose').hidden = $('.drop-note').hidden = Boolean(file)
@@ -282,9 +314,9 @@
         own=document.createElement('button')
         own.type='button'
         own.dataset.own='true'
-        own.setAttribute('aria-label','내 사진으로 돌아가기')
+        own.setAttribute('aria-label',littleText('내 사진으로 돌아가기'))
         own.append(new Image())
-        own.firstChild.alt='내 사진'
+        own.firstChild.alt=littleText('내 사진')
         $('.thumbs').prepend(own)
       }
       if(own.firstChild.src.startsWith('blob:')) URL.revokeObjectURL(own.firstChild.src)
@@ -295,6 +327,7 @@
     seed=defaults.seed
     mode=defaults.mode
     analysis=null
+    lastResult=null
     $('#style-control').hidden=!window.Worker || !window.OffscreenCanvas
     $('#subject').value='auto'
     $('#detail').value=defaults.detail
@@ -312,7 +345,7 @@
     drawing.toBlob(blob => {
       if (!blob) return showError('그림을 저장하지 못했어요. 다시 시도해 주세요.')
       const link=document.createElement('a')
-      link.download='꼬마손-크레용.png'
+      link.download=littleText('꼬마손-크레용.png')
       link.href=URL.createObjectURL(blob)
       document.body.append(link)
       link.click()
