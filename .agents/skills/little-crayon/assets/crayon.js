@@ -107,7 +107,7 @@ function LittleCrayon() {
   }
 
   // A textured wax film. On transparent UI art, expose the page beneath it.
-  function finish(ctx, seed, {scale = 1, wobble = 1, grain = 1, transparent = false} = {}) {
+  function finish(ctx, seed, {scale = 1, wobble = 1, grain = 1, transparent = false, cutout = false} = {}) {
     const {width: w, height: h} = ctx.canvas
     const page = ctx.getImageData(0, 0, w, h)
     const out = page.data, ink = out.slice()
@@ -134,7 +134,9 @@ function LittleCrayon() {
         } else {
           const fiber = (rand() - .62) * 10 + tooth * 3 + n(u / 15, v / 11) * 2
           for (let k = 0; k < 3; k++) out[i+k] = mix(ink[j+k], paper[k], reveal) + fiber
-          out[i+3] = 255
+          // A sticker keeps the paper grain *inside* the ink even on a dark
+          // background. Only the unpainted canvas should show through.
+          out[i+3] = cutout ? ink[j+3] : 255
         }
       }
     }

@@ -103,7 +103,10 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.steps < 1:
         parser.error('--steps must be positive')
-    blob = b'KCF2' + train(animals, 256, args.steps, 137) + train(contours, 128, args.steps, 139)
-    args.output.write_bytes(blob)
+    if args.output.exists():
+        parser.error('choose a new output filename')
+    blob = b'KCF3' + train(animals, 256, args.steps, 137) + train(contours, 128, args.steps, 139)
+    with args.output.open('xb') as output:
+        output.write(blob)
     print(args.output, len(blob), 'bytes')
 

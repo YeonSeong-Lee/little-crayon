@@ -8,7 +8,7 @@ const { chromium } = require('playwright')
 async function test() {
   const assets=path.join(__dirname,'../.agents/skills/little-crayon/assets')
   const weights=fs.readFileSync(process.argv[2] || path.join(assets,'sketch.bin'))
-  assert.equal(weights.toString('ascii',0,4),'KCF2')
+  assert.equal(weights.toString('ascii',0,4),'KCF3')
   const browser=await chromium.launch()
   try {
     const page=await browser.newPage({offline:true})

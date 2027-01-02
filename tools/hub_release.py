@@ -35,8 +35,8 @@ def prepare(output, repo):
         if sorted(z.namelist()) != sorted(names):
             raise ValueError("Unexpected files in the skill package")
         files = {name: z.read("little-crayon/" + name) for name in MODEL_FILES}
-    if not files["assets/sketch.bin"].startswith(b"KCF2"):
-        raise ValueError("Expected KCF2 weights")
+    if not files["assets/sketch.bin"].startswith(b"KCF3"):
+        raise ValueError("Expected KCF3 weights")
     for name, data in files.items():
         if name.startswith("assets/") and name.endswith(".js") and data.decode() not in html:
             raise ValueError("HTML and ZIP disagree on " + name)
@@ -52,7 +52,10 @@ def prepare(output, repo):
         f"{hashlib.sha256(data).hexdigest()}  {name}\n"
         for name, data in sorted(files.items()) if name.endswith(".bin")
     ).encode()
-    bundles = {"model": files, "space": {"index.html": html.replace("<!--HUB_MODEL-->", link).encode()}}
+    image = f"{HUB}/{repo}/resolve/main/examples.png"
+    default_image = f"{HUB}/seongyle/little-crayon/resolve/main/examples.png"
+    space_html = html.replace("<!--HUB_MODEL-->", link).replace(default_image, image)
+    bundles = {"model": files, "space": {"index.html": space_html.encode()}}
     output.mkdir(parents=True, exist_ok=False)
     for kind, bundle in bundles.items():
         card = (resources / (kind + ".md")).read_text(encoding="utf-8")
@@ -87,7 +90,7 @@ def publish(output, name, token_stdin):
         print("Created", location, flush=True)
         commit = api.upload_folder(
             repo_id=repo, repo_type=kind, folder_path=output / kind,
-            allow_patterns=list(files), commit_message="Release Little Crayon KCF2 " + kind,
+            allow_patterns=list(files), commit_message="Release Little Crayon KCF3 " + kind,
         )
         info = api.repo_info(repo, repo_type=kind, files_metadata=True)
         sizes = {item.rfilename: item.size for item in info.siblings}

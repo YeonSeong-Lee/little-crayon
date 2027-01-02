@@ -4,16 +4,18 @@
 // Training and the binary format are in tools/train_sketch.py.
 function LittleSketch() {
   const steps = 12
+  // KCF3 animal conditions, in training order. All zero means the original pose.
+  const reactions = ['wave','love','sleepy','wow']
   function decode(buffer, kind) {
     const view = new DataView(buffer)
-    if (view.getUint32(0) !== 0x4b434632) throw Error('Invalid sketch model')
+    if (view.getUint32(0) !== 0x4b434633) throw Error('Invalid sketch model')
     let pos = 4, model
     const floats = n => {
       const values = new Float32Array(buffer,pos,n)
       pos += n*4
       return values
     }
-    for (const [name,dim,hints,width] of [['animal',220,16,256],['contour',68,72,128]]) {
+    for (const [name,dim,hints,width] of [['animal',220,20,256],['contour',68,72,128]]) {
       if (view.getUint32(pos,true)!==dim || view.getUint32(pos+4,true)!==hints ||
           view.getUint32(pos+8,true)!==width) throw Error('Unexpected sketch layout')
       pos+=12
@@ -183,10 +185,13 @@ function LittleSketch() {
     } finally { device.destroy() }
   }
 
-  async function generate(buffer,kind,conditions,seed,backend='auto',silliness=50) {
+  async function generate(buffer,kind,conditions,seed,backend='auto',silliness=50,reaction='auto') {
     if (!conditions.length || conditions.length>128) throw Error('Invalid drawing count')
+    if (reaction!=='auto' && (kind!=='animal' || !reactions.includes(reaction))) throw Error('Invalid reaction')
     const model=decode(buffer,kind)
-    const data=initial(model,conditions,seed,silliness)
+    const pose=reactions.map(name=>name===reaction ? 4 : 0)
+    const hints=kind==='animal' ? conditions.map(c=>[...c,...pose]) : conditions
+    const data=initial(model,hints,seed,silliness)
     let values
     if(backend!=='cpu' && self.navigator.gpu) {
       try { values=await gpu(model,data,conditions.length) }
@@ -211,5 +216,5 @@ function LittleSketch() {
     const [pressure,wax,face,shortcut]=pen.map(v=>Math.max(.25,Math.min(2.5,v)))
     return {backend:used,points,pen:{pressure,wax,face,shortcut}}
   }
-  return {generate}
+  return {generate,reactions}
 }

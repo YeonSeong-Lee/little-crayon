@@ -141,7 +141,14 @@ h1 [data-art] {width:100%}
   .levels input {appearance:auto}
 }
 .action-zone {text-align:center;min-height:108px}
-.actions {display:flex;align-items:center;justify-content:center}
+.actions {display:flex;align-items:center;justify-content:center;gap:15px}
+#sticker-open {
+  font:400 clamp(21px,1.65vw,25px)/1 var(--round);letter-spacing:-.025em;
+  padding:0 1em;min-height:2.32em;transform:rotate(1.5deg);
+  background:#ffdf67;border:2px solid var(--ink);border-radius:22px 27px 24px 26px / 27px 24px 27px 22px;
+  box-shadow:0 0 0 4px #fffefa,0 4px 6px #44331844
+}
+#sticker-open:disabled {opacity:.6}
 .painted {background:transparent;position:relative;isolation:isolate;width:clamp(232px,19.5vw,292px);aspect-ratio:296/84;gap:11px;font:400 clamp(24px,1.94vw,29px)/1 var(--round);color:white;letter-spacing:-.025em;transform:rotate(-.65deg)}
 .painted span {position:relative;top:2px}
 .painted [data-art] {position:absolute;inset:0;width:100%;z-index:-1}
@@ -210,6 +217,38 @@ input {accent-color:#2966d3}
 .extras label {display:flex;align-items:center;gap:5px;cursor:pointer}
 .extras input {width:18px;height:18px}
 #options .solid {margin-top:16px}
+#stickers {width:min(94vw,540px);padding:22px 26px 26px;max-height:96dvh}
+.sticker-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-right:48px}
+.sticker-heading h2 {padding:0;margin:0;line-height:1.15}
+#sticker-target {font:inherit;font-weight:650;color:#174fa7;background:#edf3ff;border:1px solid #bdd0f4;border-radius:13px;padding:6px 10px;min-height:42px;cursor:pointer}
+.sticker-note {display:grid;font-size:15px;color:#5b564f;margin:8px 0 15px}
+.sticker-note p {grid-area:1/1}
+.sticker-note:has(#sticker-status:not(.sr-only)) #sticker-tip {visibility:hidden}
+#sticker-sheet {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:auto;
+  background:radial-gradient(#9db7d574 .9px,transparent 1px) 50% 50% / 12px 12px #eaf2fe;
+  border-radius:15px;border:1px solid #c1d4ee
+}
+#sticker-sheet button {min-width:0;flex-direction:column;gap:0;padding:5px 2px 11px;outline-offset:-4px}
+#sticker-sheet button:nth-child(odd) {border-right:2px dashed #bdd0ea}
+#sticker-sheet button:nth-child(-n+2) {border-bottom:2px dashed #bdd0ea}
+#sticker-sheet canvas {display:block;width:min(100%,max(105px,calc(43dvh - 129px)));aspect-ratio:1;filter:drop-shadow(0 3px 2px #27437430)}
+#sticker-sheet span {display:flex;align-items:center;gap:6px;font-weight:650;font-size:15px;line-height:1.6;color:#194b99}
+#sticker-sheet .icon {width:1.05em;height:1.05em;stroke-width:2.3}
+#sticker-sheet :disabled span {color:#605f66}
+#sticker-sheet :disabled .icon {visibility:hidden}
+#sticker-status:not(.sr-only) {color:#65412d}
+.sticker-actions {display:flex;gap:12px;margin-top:18px}
+.sticker-actions button {flex:1;padding-inline:4px;margin-top:0;min-height:48px;font-size:16px;font-weight:650}
+.sticker-actions :disabled {opacity:.55}
+@media (prefers-reduced-motion:no-preference) {
+  #sticker-sheet canvas {transition:transform .16s ease}
+}
+@media (hover:hover) {
+  #sticker-open:hover {transform:rotate(-1deg) scale(1.035);background:#ffda47}
+  #sticker-sheet button:enabled:hover canvas {transform:rotate(-3deg) scale(1.045)}
+  #sticker-sheet button:enabled:hover span {text-decoration:underline;text-underline-offset:3px}
+}
 .large-view .pending {position:absolute;top:50%;transform:translateY(-50%)}
 #compare {width:min(94vw,660px);max-height:96dvh;padding:26px 30px 28px}
 .compare-modes {display:flex;align-items:center;gap:24px;margin-right:38px}
@@ -348,6 +387,10 @@ input {accent-color:#2966d3}
   .fullscreen {width:15px;bottom:3.6%}
   [data-art="arrow"] {position:absolute;width:calc(var(--card)*.34);left:calc(50% + var(--card)*.035);top:17%;margin:0;transform:rotate(37deg)}
   .painted {width:min(55vw,222px);font-size:clamp(20px,5.9vw,24px);gap:9px}
+  .actions {gap:2vw;min-height:min(15.6vw,63px)}
+  .actions:has(#sticker-open:not([hidden])) .painted {width:min(49vw,222px);font-size:clamp(17px,5vw,23px);gap:6px}
+  #sticker-open {font-size:clamp(16px,4.55vw,21px);min-height:44px;padding-inline:4vw;gap:5px}
+  #top:has(#sticker-open:not([hidden])) :is([data-art="flowers"],[data-art="sticks"]) {display:none}
   .drop-note {font-size:13px;margin-top:7px}
   .drop-note span:first-child {display:none}
   .drop-note span+span {display:inline}
@@ -372,6 +415,13 @@ input {accent-color:#2966d3}
   .memo [data-art] {right:25px;bottom:16px;width:32px}
   footer {padding:30px 0}
   dialog,#options {padding:24px 20px}
+  #stickers {padding:16px 14px 18px}
+  #sticker-target {padding-inline:6px;font-size:16px}
+  .sticker-note {font-size:clamp(13px,3.6vw,15px);margin:7px 0 12px}
+  .sticker-actions {gap:8px;margin-top:14px}
+  .sticker-actions button {font-size:clamp(13px,3.7vw,16px);gap:4px}
+  #sticker-sheet button {padding-bottom:8px}
+  #sticker-sheet span {font-size:14px}
   #compare {padding:21px 15px}
   .compare-modes {gap:4vw}
   .compare-modes button {font-size:clamp(22px,6.5vw,28px)}
@@ -458,4 +508,29 @@ input {accent-color:#2966d3}
   :lang(en) header .brand span {font-size:21px}
   :lang(en) header nav {font-size:12px}
   :lang(en) header nav .icon {display:none}
+  :lang(en) header nav {gap:9px}
+}
+@media (max-width:370px) {
+  header .brand canvas,header nav .icon {display:none}
+  header .brand span {font-size:26px}
+  header nav {font-size:13px;gap:11px;white-space:nowrap}
+  header nav .outline {padding-inline:9px}
+  .sticker-heading h2 {font-size:26px}
+}
+@media (min-width:560px) and (max-height:540px) {
+  #stickers[open] {
+    width:min(95vw,710px);display:grid;align-items:center;
+    grid-template-columns:1fr 1fr;grid-template-rows:1fr auto 1fr;
+    column-gap:20px;padding:12px 18px
+  }
+  #sticker-sheet {grid-area:1/1/4/2;margin:0}
+  #sticker-sheet canvas {width:min(100%,max(76px,calc(47dvh - 54px)))}
+  #sticker-sheet button {padding-block:2px 4px}
+  #sticker-sheet span {font-size:13px}
+  #stickers .close {top:9px;right:10px}
+  .sticker-heading {align-self:end}
+  .sticker-heading h2 {font-size:clamp(20px,3.6vw,28px)}
+  .sticker-note {font-size:14px;margin-block:12px}
+  .sticker-actions {display:grid;gap:9px;align-self:start;margin:0}
+  .sticker-actions button {min-height:44px}
 }

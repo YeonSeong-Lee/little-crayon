@@ -12,6 +12,7 @@
   const styleButtons=all('.levels button')
   const levels={silliness:50,colorfulness:60}
   const comparison=LittleComparison(()=>photo,value=>setLevel('silliness',value))
+  const stickers=LittleStickers(createWorker,()=>({image:photo,settings:currentSettings(),sketch:modelBytes('sketch')}),download)
   let watchdog, analysis=null, lastResult, errorMessage
   let seed = 739, mode = 'auto', pending = false
   const defaults = {seed:739, detail:45, mode:'auto',decorate:true}
@@ -36,14 +37,27 @@
     const source=[LittleCrayon,LittleSubject,LittleSketch,LittleImagine].join('\n')
     const code = source + '\n' + String.raw`
       self.onmessage = async event => {
+        if (event.data.cancel) return self.close()
         const {image, settings, id, model, saliency, sketch} = event.data
         if (model) {
           try { settings.analysis = await LittleSubject().analyze(image,model,saliency) }
           catch { settings.analysis = null }
         }
         try {
-          const target = new OffscreenCanvas(image.width,image.height)
           const painter = LittleImagine()
+          if (event.data.stickers) {
+            // Yield between frames so a cancel can close this worker without
+            // tearing down an active OffscreenCanvas in Firefox.
+            self.onmessage = () => self.close()
+            const frame = new OffscreenCanvas(800,800)
+            await painter.stickers(frame,image,settings,sketch,async ({reaction})=>{
+              const pixels = frame.getContext('2d').getImageData(0,0,frame.width,frame.height)
+              self.postMessage({reaction,pixels}, [pixels.data.buffer])
+              await new Promise(resolve=>setTimeout(resolve,0))
+            })
+            return
+          }
+          const target = new OffscreenCanvas(image.width,image.height)
           const result = await painter.render(target,image,settings,sketch)
           const pixels = target.getContext('2d').getImageData(0,0,image.width,image.height)
           self.postMessage({id,result,pixels,analysis:settings.analysis}, [pixels.data.buffer])
@@ -59,12 +73,15 @@
               }
             } catch { self.postMessage({failed:true}) }
           }
-        } catch {
-          self.postMessage({id,failed:true})
+        } catch (error) {
+          self.postMessage({id,failed:true,subjectMissing:error.message==='A sticker needs one clear subject'})
+        } finally {
+          if(event.data.stickers) self.close()
         }
       }`
-    engineURL = URL.createObjectURL(new Blob([code],{type:'text/javascript'}))
-    return new Worker(engineURL)
+    const url = URL.createObjectURL(new Blob([code],{type:'text/javascript'}))
+    try { return {worker:new Worker(url),url} }
+    catch (error) { URL.revokeObjectURL(url); throw error }
   }
   function detachWorker() {
     clearTimeout(watchdog)
@@ -82,7 +99,7 @@
     pending = value
     $('#output').classList.toggle('busy',value)
     options.setAttribute('aria-busy',String(value))
-    $('#zoom').disabled = $('#sample-reroll').disabled = value
+    $('#zoom').disabled = $('#sample-reroll').disabled = $('#sticker-open').disabled = value
     $('#save span').textContent = value?littleText('그리는 중…'):littleText('그림 저장하기')
     all('[data-save],[data-compare]').forEach(el => { el.disabled = value })
     // During the first pass, let recognition finish once. After that the
@@ -113,6 +130,7 @@
   }
   function showRecognition(result) {
     const id=analysis?.subject || 0
+    stickers.configure(result,id)
     $('#focus-mode').hidden=!id
     for(const option of all('#subject option[value=object], #subject option[value=smile]')) {
       option.hidden=option.disabled=!id
@@ -140,13 +158,13 @@
     const object=label && (label.charCodeAt(label.length-1)-0xac00)%28===0 ? '를' : '을'
     const generated=result.mode==='imagine'
     const animal=result.kind==='animal'
-    $('#subject option').textContent=littleText('자동 · ')+(label && !analysis.full?littleText(label):littleText('사진 전체'))
+    $('#subject option').textContent=littleText('자동')+' · '+(label && !analysis.full?littleText(label):littleText('사진 전체'))
     $('#recognition span').textContent = result.fallback ? littleText('기본 그림으로 대신 그렸어요') : label ? (littleEnglish ? 'Detected: '+littleText(label) : label+object+' 찾았어요') :
       analysis ? littleText('사진 전체를 그렸어요') : littleText('기본 그림 모드')
     const backend=result.backend || analysis?.backend || 'canvas'
     const runtime=backend==='webgpu'?'WebGPU':'CPU'
-    $('#recognition small').textContent = generated ? littleText('기기 내 생성 · ')+runtime :
-      analysis ? littleText('기기 내 인식 · ')+runtime : littleText('AI 인식 꺼짐')
+    $('#recognition small').textContent = generated ? littleText('기기 내 생성')+' · '+runtime :
+      analysis ? littleText('기기 내 인식')+' · '+runtime : littleText('AI 인식 꺼짐')
     $('#sketch-hint').textContent = animal ?
       littleText('사진의 색과 생김새를 보고, 보이지 않는 몸과 발까지 상상해서 그려요.') :
       !result.subject ? littleText('사진 전체의 색과 구도를 살려 삐뚤빼뚤 그려요.') :
@@ -195,15 +213,19 @@
       own.firstChild.alt=littleText('내 사진')
     }
   })
+  function currentSettings() {
+    return {seed,mode,...levels,subject:$('#subject').value,detail:Number($('#detail').value),
+      decorate:$('#decorate').checked,analysis}
+  }
   function render(delay=0,levelOnly=false) {
     const id = ++revision
     clearTimeout(timer)
     stopWorker()
+    stickers.reset()
     if (levelOnly) comparison.draft(levels.silliness)
     else comparison.reset()
     setBusy(true)
-    const settings = {seed,mode,...levels,subject:$('#subject').value,detail: Number($('#detail').value),
-      decorate:$('#decorate').checked,analysis}
+    const settings = currentSettings()
     function fallback() {
       if (id !== revision) return
       stopWorker()
@@ -217,7 +239,7 @@
         } catch {
           comparison.reset()
           setBusy(false)
-          all('[data-save],[data-compare], #zoom, #sample-reroll').forEach(el => {el.disabled=true})
+          all('[data-save],[data-compare], #zoom, #sample-reroll, #sticker-open').forEach(el => {el.disabled=true})
           showError('그림을 완성하지 못했어요. 더 작은 사진을 넣어 주세요.')
         }
       })
@@ -226,7 +248,9 @@
       comparison.stop()
       if (!window.Worker || !window.OffscreenCanvas) return fallback()
       try {
-        const worker = engine = createWorker()
+        const {worker,url}=createWorker()
+        engine=worker
+        engineURL=url
         worker.onmessage = ({data}) => {
           if (data.id !== revision) return
           if (data.failed) return fallback()
@@ -340,17 +364,20 @@
     }
   }
 
+  function download(blob,name) {
+    const link=document.createElement('a')
+    link.download=name
+    link.href=URL.createObjectURL(blob)
+    document.body.append(link)
+    link.click()
+    link.remove()
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  }
   function save() {
     if (pending || !photo) return
     drawing.toBlob(blob => {
       if (!blob) return showError('그림을 저장하지 못했어요. 다시 시도해 주세요.')
-      const link=document.createElement('a')
-      link.download=littleText('꼬마손-크레용.png')
-      link.href=URL.createObjectURL(blob)
-      document.body.append(link)
-      link.click()
-      link.remove()
-      setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+      download(blob,littleText('꼬마손-크레용.png'))
     },'image/png')
   }
 
@@ -446,5 +473,7 @@
     const file=event.clipboardData?.files[0]
     if (file && !$('dialog[open]')) choose({file})
   })
+  // Keep the upload button still while the initial dog example loads.
+  $('#sticker-open').hidden=!window.Worker || !window.OffscreenCanvas
   choose({example: $('[data-sample=dog]')})
 })()

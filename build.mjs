@@ -24,15 +24,17 @@ function range(name) {
   return start+':'+(start+model.length)
 }
 writeFileSync(skill+'.zip',archive)
+const english = Object.fromEntries(text('src/english.txt').trimEnd().split('\n').map(line => line.split('|')))
 const replacements = new Map([
+  ['/*LANGUAGE*/',text('src/language.js').replace('/*ENGLISH*/',JSON.stringify(english))],
   ['/*STYLES*/',text('src/style.css')],
-  ['/*LANGUAGE*/',text('src/language.js')],
   ['/*RENDERER*/',text(assets+'crayon.js')],
   ['/*SUBJECT*/',text(assets+'subject.js')],
   ['/*SKETCH*/',text(assets+'sketch.js')],
   ['/*IMAGINE*/',text(assets+'imagine.js')],
   ['/*ART*/',text('src/doodles.js')],
   ['/*COMPARE*/',text('src/compare.js')],
+  ['/*STICKERS*/',text('src/stickers.js')],
   ['/*APP*/',text('src/app.js')],
   ['__GAEGU__',dataURL('art/fonts/hand.woff2','font/woff2')],
   ['__JUA__',dataURL('art/fonts/round.woff2','font/woff2')],

@@ -86,15 +86,17 @@ async function test() {
       const cat=[0,4,0,2,1,-2,1,-.5,-3,1,0,0]
       const bird=[0,0,4,-2,0,0,0,0,0,0,0,0]
       const loop=Array.from({length:64},(_,j)=>1.8*Math.sin(Math.floor(j/2)*Math.PI/16+(j%2)*Math.PI/2))
-      for(const kind of ['animal','contour']) for(const level of [0,50,100]) {
+      for(const kind of ['animal','contour']) for(const level of [0,50,100])
+      for(const reaction of kind==='animal'?['auto',...sketch.reactions]:['auto']) {
         const input=kind==='animal'?[dog,cat,bird]:[loop.concat(2,2,2,2),loop.concat(-2,-2,-2,-2)]
-        const gpu=await sketch.generate(bytes,kind,input,739,'webgpu',level)
-        const cpu=await sketch.generate(bytes,kind,input,739,'cpu',level)
-        const next=await sketch.generate(bytes,kind,input,912,'cpu',level)
-        const fixed=await sketch.generate(bytes,kind,[input[0]],739,'cpu',level)
-        const changed=await sketch.generate(bytes,kind,[input[1]],739,'cpu',level)
+        const predict=(rows,seed=739,backend='cpu')=>sketch.generate(bytes,kind,rows,seed,backend,level,reaction)
+        const gpu=await predict(input,739,'webgpu')
+        const cpu=await predict(input)
+        const next=await predict(input,912)
+        const fixed=await predict([input[0]])
+        const changed=await predict([input[1]])
         stats.push({
-          kind,level,size:gpu.points[0].length,
+          kind,level,reaction,size:gpu.points[0].length,
           penError:compare(Object.values(gpu.pen),Object.values(cpu.pen)),
           error:Math.max(...gpu.points.map((row,i)=>compare(row,cpu.points[i]))),
           repeat:compare(cpu.points[0],fixed.points[0]),
@@ -109,7 +111,7 @@ async function test() {
       assert.ok(row.error<.0001 && row.penError<.0001)
       assert.equal(row.repeat,0)
       assert.ok(row.seed>.01 && row.condition>.01)
-      console.log(row.kind,row.level,'max coordinate delta',row.error,'pen delta',row.penError)
+      console.log(row.kind,row.reaction,row.level,'max coordinate delta',row.error,'pen delta',row.penError)
     }
     // Cancel a request in flight, check mode switches reuse the analysis,
     // and force an unavailable adapter in the analyzer without touching the OS.
@@ -140,6 +142,12 @@ async function test() {
     assert.equal(await page.locator('#drawing').getAttribute('data-colorfulness'),'37')
     assert.equal(await page.locator('#drawing').getAttribute('data-subject'),'새')
     assert.equal(await page.locator('#drawing').getAttribute('data-backend'),'webgpu')
+    await page.locator('#options [data-close]').click()
+    await page.locator('#sticker-open').click()
+    await page.waitForSelector('#sticker-zip:enabled')
+    assert.equal(await page.locator('#sticker-target').inputValue(),'bird')
+    assert.equal(await page.evaluate(()=>window.modelRuns),2,'Stickers should reuse recognition')
+    await page.locator('#stickers [data-close]').click()
     const recovery=await page.evaluate(async()=>{
       const link=document.querySelector('[data-weights]')
       const [start,end]=link.dataset.weights.split(':').map(Number)

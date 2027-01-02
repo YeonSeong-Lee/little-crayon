@@ -382,7 +382,7 @@ function LittleSubject() {
     const side=257, labels=new Uint8Array(side*side), confidence=new Uint8Array(side*side)
     const scores=new Float32Array(21)
     const counts=new Uint32Array(21), totals=new Float32Array(21)
-    let animal=0, person=0
+    let animal=0, pet=0, person=0
     for(let y=0;y<side;y++) for(let x=0;x<side;x++) {
       const x0=Math.min(31,x>>3), y0=Math.min(31,y>>3)
       const u=x/8-x0, v=y/8-y0, start=(y0*33+x0)*24
@@ -398,7 +398,11 @@ function LittleSubject() {
       let total=0
       for(let c=0;c<21;c++) total+=Math.exp(scores[c]-max)
       const prob=1/total
-      for(const c of animals) animal+=Math.exp(scores[c]-max)*prob
+      for(const c of animals) {
+        const p=Math.exp(scores[c]-max)*prob
+        animal+=p
+        if(pets.includes(c)) pet+=p
+      }
       person+=Math.exp(scores[15]-max)*prob
       labels[y*side+x]=best
       confidence[y*side+x]=Math.round(255*prob)
@@ -412,6 +416,7 @@ function LittleSubject() {
       if (!subject || totals[c]>totals[subject]) subject=c
     }
     const coverage=subject?counts[subject]/(side*side):0
+    const certainty=subject?totals[subject]/counts[subject]:0
     const others=subject ? side*side-counts[0]-counts[subject]-counts[11] : 0
     // Keep the composition when more than one subject shares the frame.
     const pair=apart(labels,side)
@@ -420,8 +425,9 @@ function LittleSubject() {
     const company=pair || animals.filter(c=>counts[c]>side*side*.026).length>1
     // Average probabilities also reveal what no single pixel is sure about.
     animal/=side*side
+    pet/=side*side
     person/=side*side
-    return {side,labels,confidence,subject,coverage,full,source:'semantic',company,animal,person}
+    return {side,labels,confidence,subject,coverage,certainty,full,source:'semantic',company,pair,animal,pet,person}
   }
 
   // A pet on a sofa may fill too little of 257 pixels to be named. Look again at
@@ -532,6 +538,58 @@ function LittleSubject() {
     return {...found,subject,labels:labels.map(v=>v && subject)}
   }
 
+  // Multiple uncertain class labels sometimes belong to one coat. Ask about
+  // the full silhouette, including subjects outside the central crop. Never
+  // replace a settled pet, a group or an owner with a single new character.
+  function needsOutlineLook(first,found) {
+    return found.source==='saliency' && !found.full && !pets.includes(found.subject) &&
+      !first.pair && !(first.company && first.subject) && first.subject!==15 &&
+      first.animal>=.045 && first.pet>=.01 && first.person<=.01
+  }
+  function outlineInput({width,height,data},{side,labels}) {
+    let l=side,r=0,t=side,b=0
+    for(let i=0;i<labels.length;i++) if(labels[i]) {
+      const x=i%side,y=Math.floor(i/side)
+      l=Math.min(l,x);r=Math.max(r,x+1)
+      t=Math.min(t,y);b=Math.max(b,y+1)
+    }
+    // Square padding preserves the animal's proportions. Suppress distracting
+    // backgrounds but retain context just beyond the imperfect mask edge.
+    const size=1.4*Math.max((r-l)*width,(b-t)*height)/side
+    const left=(l+r)*width/(2*side)-size/2, top=(t+b)*height/(2*side)-size/2
+    const step=size/257, samples=Math.max(1,Math.min(6,Math.round(step)))
+    const rgb=new Float32Array(257*257*4), inside=new Uint8Array(257*257)
+    for(let y=0;y<257;y++) for(let x=0;x<257;x++) {
+      const u=left+x*step, v=top+y*step, i=y*257+x
+      const a=Math.floor((u+step*.5)*side/width), d=Math.floor((v+step*.5)*side/height)
+      if(a<0 || d<0 || a>=side || d>=side) continue
+      inside[i]=labels[d*side+a]!==0
+      const weight=(inside[i]?1:.15)/(samples*samples)
+      for(let j=0;j<samples;j++) for(let k=0;k<samples;k++) {
+        const px=Math.floor(u+(k+.5)*step/samples),py=Math.floor(v+(j+.5)*step/samples)
+        if(px<0 || py<0 || px>=width || py>=height) continue
+        const index=(py*width+px)*4
+        for(let c=0;c<3;c++) rgb[4*i+c]+=weight*(data[index+c]/127.5-1)*data[index+3]/255
+      }
+    }
+    return {rgb,inside}
+  }
+  function nameOutline(found,inside,look) {
+    const {subject,labels,full,company,coverage}=look
+    // Overriding an unnamed shape needs stronger agreement than the first
+    // pass. Confusing two species changes the entire drawing, including ears.
+    if(full || company || !pets.includes(subject) || coverage<.09 || look.certainty<.95) return found
+    let area=0,match=0,count=0
+    for(let i=0;i<inside.length;i++) {
+      area+=inside[i]
+      if(labels[i]!==subject) continue
+      count++
+      match+=inside[i]
+    }
+    if(match<count*.7 || match<area*.5) return found
+    return {...found,subject,labels:found.labels.map(v=>v && subject)}
+  }
+
   function alphaMask(image) {
     const {data,width,height}=image, side=256
     const alpha=new Float32Array(side*side)
@@ -597,10 +655,17 @@ function LittleSubject() {
     if(!saliency || settled(first) || known!==first && known.full) return known
     const alpha=alphaMask(image)
     if(alpha) return combine(known,{...alpha,backend})
+    let result=known
     try {
-      return combine(known,await findForeground(image,saliency,backend==='webgpu'))
-    } catch { /* Keep the first result if the optional model fails. */ }
-    return known
+      result=combine(known,await findForeground(image,saliency,backend==='webgpu'))
+      if(needsOutlineLook(first,result) && performance.now()-start<3500) {
+        const {rgb,inside}=outlineInput(image,result)
+        const look=segment(backend==='webgpu' ? await gpu(model,rgb) : cpu(model,rgb))
+        result=nameOutline(result,inside,look)
+      }
+    } catch { /* Keep the last valid result if an optional pass fails. */ }
+    return result
   }
-  return {analyze,decode,prepare,prepareSaliency,cpu,gpu,segment,foreground,settled,combine,unsure,middle,closer}
+  return {analyze,decode,prepare,prepareSaliency,cpu,gpu,segment,foreground,settled,combine,unsure,middle,closer,
+    needsOutlineLook,outlineInput,nameOutline}
 }

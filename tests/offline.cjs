@@ -6,6 +6,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const {pathToFileURL} = require('node:url')
 const {execFileSync} = require('node:child_process')
+const checkStickers = require('./stickers.cjs')
 const root = path.join(__dirname,'..')
 const open = pathToFileURL(path.join(root,'index.html')).href
 const file = name => path.join(root,'art','photos',name+'.jpg')
@@ -136,6 +137,8 @@ async function test(browserType) {
     assert.ok(['cpu','webgpu'].includes(backend))
     const dog=await fingerprint(page)
     await snapshot(page,name+'-home')
+    await checkStickers(page,{bytes,snapshot,name})
+    assert.ok(await fingerprint(page)===dog,'Sticker choices must not change the drawing')
     async function checkLevel(value,control='silliness') {
       await ready(page)
       assert.equal(await page.locator('#drawing').getAttribute('data-'+control),String(value))
@@ -295,10 +298,16 @@ async function test(browserType) {
       assert.equal(await page.locator('#focus-mode').evaluate(el=>el.hidden),!label)
       assert.equal(await mask(),label==='주인공'?'saliency':'semantic')
       assert.equal(await drawn(),id==='portrait'?'':label)
+      assert.equal(await page.locator('#sticker-open').isVisible(),!['portrait','lake'].includes(id))
       assert.equal(await page.locator('#subject option[value=smile]').evaluate(el=>el.disabled),!label)
       assert.equal(await fingerprint(page)===dog,false)
     }
     const cake=await fingerprint(page)
+    await page.locator('#sticker-open').click()
+    await page.waitForSelector('#sticker-grid:enabled',{timeout:22000})
+    assert.equal(await page.locator('#sticker-target').inputValue(),'object')
+    assert.equal(await page.evaluate(()=>window.stickerRuns),4,'Changing photo must clear old stickers')
+    await page.locator('#stickers [data-close]').click()
     await page.locator('#zoom').click()
     await page.locator('#silliness-options').fill('95')
     await checkLevel(95)
@@ -352,6 +361,7 @@ async function test(browserType) {
     await page.locator('label:has(input[value=picture])').click()
     await ready(page)
     assert.equal(await selected(),'picture')
+    assert.ok(await page.locator('#sticker-open').isHidden())
     const coarse = await fingerprint(page)
     await page.locator('#detail').fill('78')
     await ready(page)
@@ -428,6 +438,19 @@ async function test(browserType) {
     await page.locator('[data-own]').click()
     await page.locator('[data-own][aria-pressed=true]').waitFor()
     await ready(page)
+    const currentDrawing = () => page.evaluate(() => ({
+      photo: document.querySelector('#original').src,
+      pixels: document.querySelector('#drawing').toDataURL(),
+      silliness: document.querySelector('#silliness').value,
+      colorfulness: document.querySelector('#colorfulness').value,
+    }))
+    const beforeLanguageChange = await currentDrawing()
+    await page.getByRole('link',{name:'English'}).click()
+    assert.equal(await page.locator('html').getAttribute('lang'),'en')
+    assert.deepEqual(await currentDrawing(),beforeLanguageChange)
+    await page.getByRole('link',{name:'한국어'}).click()
+    assert.equal(await page.locator('html').getAttribute('lang'),'ko')
+    assert.deepEqual(await currentDrawing(),beforeLanguageChange)
     await page.locator('[data-open=help]').click()
     assert.equal(await page.locator('#help').isVisible(),true)
     await page.locator('#help .solid').click()
@@ -482,6 +505,7 @@ async function test(browserType) {
       await sample('cat')
       assert.equal(await selected(),'cat')
       assert.equal(await generator(),'')
+      assert.ok(await page.locator('#sticker-open').isHidden())
       assert.ok(await page.locator('#style-control').isHidden())
       await originalComparison(page)
       await page.locator('#compare [data-close]').click()
@@ -516,7 +540,7 @@ async function test(browserType) {
     }
     assert.deepEqual(errors,[])
     assert.deepEqual(requests,[])
-    console.log(name+' ('+backend+') passed. Offline inference, swipes, comparison, colors, isolation, sample parity, image input, controls, PNG, ZIP, responsive widths.')
+    console.log(name+' ('+backend+') passed. Offline inference, swipes, comparison, colors, isolation, sample parity, image input, stickers, controls, PNG, ZIP, responsive widths.')
   } catch (err) {
     console.log(name,errors,requests)
     throw err

@@ -1,6 +1,6 @@
 ---
 name: little-crayon
-description: "꼬마손으로 사진을 어린아이가 그린 듯한 귀여운 크레용 PNG로 바꾸거나 웹 프로젝트에 로컬 변환기를 넣는다. 인물, 동물, 음식, 사물, 식물, 건물, 풍경 등 어떤 소재든 AI 낙서, 하찮음과 색감 조절, 주인공 분리, 사물에 웃는 얼굴 그리기, 동물 전신 생성에 사용한다."
+description: "꼬마손으로 사진을 아이가 그린 듯한 크레용 그림이나 투명 표정 스티커로 바꾸고 웹 프로젝트에 로컬 변환기를 넣는다. 반려동물 네 컷, 인물·사물·풍경 낙서, 하찮음과 색감 조절, 주인공 분리, 사물에 웃는 얼굴 그리기, 동물 전신 생성에 사용한다."
 ---
 
 # 꼬마손 크레용
@@ -9,7 +9,7 @@ description: "꼬마손으로 사진을 어린아이가 그린 듯한 귀여운 
 
 ## 사진을 그릴 때
 
-이 스킬 폴더에서 `node scripts/render.cjs "입력 사진" "새 PNG 경로" [모드] [세밀함] [장식] [시드] [대상] [하찮음] [--color 색감]`을 실행한다. 설치된 Node.js, Playwright, Chromium이 필요하다. 호스트의 Playwright가 다른 곳에 있으면 모듈 경로를 지정한다. 실행 도중 패키지나 브라우저를 내려받지 않는다. 원본과 기존 결과를 덮어쓰지 않는다.
+이 스킬 폴더에서 `node scripts/render.cjs "입력 사진" "새 PNG 경로" [모드] [세밀함] [장식] [시드] [대상] [하찮음] [--color 색감] [--reaction 표정] [--sticker | --sheet]`을 실행한다. 설치된 Node.js, Playwright, Chromium이 필요하다. 호스트의 Playwright가 다른 곳에 있으면 모듈 경로를 지정한다. 실행 도중 패키지나 브라우저를 내려받지 않는다. 원본과 기존 결과를 덮어쓰지 않는다.
 
 - `auto`와 `imagine`은 AI 낙서다. 기본값은 `auto`다. 사진의 소재를 몰라도 실행한다. 뚜렷한 주인공이 있으면 종류와 관계없이 윤곽과 색을 살려 그리고, 작으면 가까이 당겨서 그린다. 사람, 풍경이나 주인공이 불분명한 사진은 전체 구도를 그린다. 강아지·고양이·새의 전신은 종류, 비율과 방향을 참고해 새로 그린다. 실제로 보이지 않는 부분을 상상해서 그리며 여러 마리가 하나로 합쳐질 수 있다.
 - `picture`는 원래 구도를 유지하고 배경까지 그린다. 단체 사진이나 자세를 살릴 때 쓴다.
@@ -24,7 +24,14 @@ description: "꼬마손으로 사진을 어린아이가 그린 듯한 귀여운 
 
 실행 결과가 `scene`이면 주인공을 구별하기 어려워 전체를 그린 것이라고 알린다. 명령줄의 실제 모드, 생성기 종류(`animal` 또는 `contour`), 실행 경로, 시드와 `color`를 확인한다. 생성에 실패해 기본 변환기를 쓴 경우 사용자에게 알린다.
 
-입력은 JPG, PNG, WebP, BMP 또는 현재 브라우저가 읽을 수 있는 AVIF, HEIC, HEIF 중 최대 25MB, 4,800만 화소다. Chromium에서 열리지 않는 형식은 JPG나 PNG 사본이 필요하다. 원본 비율을 유지해 긴 쪽이 1,600픽셀이 되며 투명한 영역은 종이색으로 채운다. 결과를 확인하고 피사체가 심하게 변형됐다면 대상을 수정하거나 원래 구도 모드로 한 장 더 시도한다.
+입력은 JPG, PNG, WebP, BMP 또는 현재 브라우저가 읽을 수 있는 AVIF, HEIC, HEIF 중 최대 25MB, 4,800만 화소다. Chromium에서 열리지 않는 형식은 JPG나 PNG 사본이 필요하다. 일반 그림은 원본 비율을 유지해 긴 쪽이 1,600픽셀이 되며 투명한 영역은 종이색으로 채운다. 결과를 확인하고 피사체가 심하게 변형됐다면 대상을 수정하거나 원래 구도 모드로 한 장 더 시도한다.
+
+## 표정과 스티커
+
+- `auto`와 `imagine`에서 강아지, 고양이, 새 또는 분리할 수 있는 사물 하나에 쓴다. 동물은 자세도 바뀐다. 사물은 같은 윤곽에 네 가지 표정을 그린다. 표정 그림과 스티커는 옆에 붙은 가늘고 긴 물건을 생략할 수 있다. 함께 그리려면 스티커 옵션 없이 `object`나 `scene`을 쓴다.
+- `--reaction wave`는 안녕, `love`는 좋아해, `sleepy`는 졸려, `wow`는 깜짝이다. 표정만 지정하면 종이 위에 그린다. `--sticker`를 붙이면 흰 테두리가 있는 투명한 800×800 PNG 한 장을 만든다. 예를 들어 `node scripts/render.cjs cat.jpg love.png imagine 45 on 739 cat --sticker --reaction love`를 실행한다.
+- `node scripts/render.cjs pet.jpg stickers.png --sheet`는 위 순서로 왼쪽 위부터 두 장씩 배치한 투명한 1,600×1,600 PNG를 만든다. `--sheet`는 `--reaction`, `--sticker`와 함께 쓰지 않는다. 개별 파일 네 장을 요청하면 시드와 설정을 고정하고 표정과 출력 파일명만 바꿔 `--sticker`로 네 번 실행한다.
+- 대상을 못 찾으면 스티커 파일을 만들지 않는다. 동물 종류를 알면 대상에 `dog`, `cat`, `bird`를 지정해 다시 시도한다. 사람이나 풍경은 일반 그림을 사용한다.
 
 ## 웹에 넣을 때
 
@@ -40,5 +47,6 @@ const result = await LittleImagine().render(output, pixels, {
 
 - Web Worker 안에서 실행한다. WebGPU 장치를 사용할 수 없거나 실행이 실패하면 CPU로 같은 모델을 실행한다. 인식만 실패했다면 `analysis: null`로 사진 전체를 그린다. 생성 모델이 없으면 `LittleCrayon().paint`에 `mode: 'auto'`를 전달해 기본 그림을 만든다.
 - `analysis.subject`가 21이면 종류를 모르는 주인공이다. 0이면 ‘주인공만’, `object`, `smile`을 숨긴다. `analysis.full`이 참이면 자동 모드에서 전체 구도를 유지한다. 이때도 `analysis.subject`가 있으면 `object`로 주인공만 그릴 수 있다. 인식 결과는 현재 사진에 한해 재사용한다. 새 사진을 열면 이전 결과와 대상 선택을 초기화하고 이전 작업이 뒤늦게 화면에 반영되지 않도록 한다.
-- `silliness`, `detail`, `colorfulness`를 별도 값으로 전달한다. 색감은 기본 변환기에도 같은 이름으로 넘긴다. 강도를 바꿀 때 기존 `analysis`와 `seed`를 유지한다. `sketch.js`와 `sketch.bin`은 모두 KCF2 버전으로 맞춘다. 기본 변환기로 전환되면 하찮음 조절을 숨긴다.
+- `silliness`, `detail`, `colorfulness`를 별도 값으로 전달한다. 색감은 기본 변환기에도 같은 이름으로 넘긴다. 강도를 바꿀 때 기존 `analysis`와 `seed`를 유지한다. `sketch.js`와 `sketch.bin`은 모두 KCF3 버전으로 맞춘다. 기본 변환기로 전환되면 하찮음 조절을 숨긴다.
+- `result.canReact`가 참이면 `reaction`과 `sticker: true`로 한 장을 그리거나 `await LittleImagine().stickers(frame, pixels, settings, sketchWeights, emit)`으로 네 장을 그린다. `settings`에 기존 `analysis`를 넣는다. 800×800 캔버스 한 장을 재사용하므로 매번 `emit(result, frame)`에서 다음 그림을 그리기 전에 복사한다. 표정은 `result.reaction`으로 구별한다.
 - 표시할 때 `result.mode`와 `result.backend`를 확인한다. 사진 업로드 없이 오프라인에서 실제 그림 생성, 재생성, PNG 저장이 되는지 검사한다.

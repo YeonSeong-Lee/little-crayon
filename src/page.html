@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <title>꼬마손 · 일단, 하찮게.</title>
-  <meta name="description" content="사진을 아이가 그린 듯한 크레용 그림으로 바꿔 보세요. 사진은 브라우저 안에서만 처리하고 PNG로 저장할 수 있어요.">
+  <meta name="description" content="사진 한 장으로 크레용 그림과 표정 스티커를 만들어 보세요. 브라우저에서 그린 뒤 PNG로 저장해요. 사진은 서버로 보내지 않아요.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="꼬마손 · Little Crayon">
-  <meta property="og:description" content="사진을 브라우저에서 크레용 그림으로 바꿔 보세요. Turn photos into playful crayon drawings.">
+  <meta property="og:description" content="사진 한 장으로 크레용 그림과 표정 스티커를 만들어 보세요. Turn photos into crayon drawings and stickers.">
   <meta property="og:image" content="https://huggingface.co/seongyle/little-crayon/resolve/main/examples.png">
   <meta property="og:image:alt" content="Original photos alongside Little Crayon drawings">
   <meta name="twitter:card" content="summary_large_image">
@@ -28,6 +28,7 @@
     <symbol id="again" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></symbol>
     <symbol id="tune" viewBox="0 0 24 24"><path d="M2 7h4m6 0h10M2 17h10m6 0h4"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></symbol>
     <symbol id="compare-icon" viewBox="0 0 24 24"><path d="M12 2v20M6 8l-4 4 4 4m12-8 4 4-4 4M2 12h6m8 0h6"/></symbol>
+    <symbol id="sticker-icon" viewBox="0 0 28 28"><path d="M25 15A11.5 11.5 0 1 0 15 25L25 15ZM15 25Q13 13 25 15"/><path d="M7 12q2-4 4 0m3-2q1.5-4 4-1m-8 6q2 2 4-1"/></symbol>
   </svg>
   <header>
     <a href="#top" class="brand" aria-label="꼬마손 처음으로">
@@ -116,6 +117,9 @@
             <canvas data-art="blue" width="296" height="84" aria-hidden="true"></canvas>
             <svg class="icon" aria-hidden="true"><use href="#down"/></svg><span>그림 저장하기</span>
           </button>
+          <button type="button" id="sticker-open" aria-haspopup="dialog" aria-controls="stickers" hidden disabled>
+            <svg class="icon" aria-hidden="true"><use href="#sticker-icon"/></svg>표정 스티커
+          </button>
         </div>
         <p class="drop-note"><span>또는 사진을 여기로 끌어다 놓으세요</span><span>JPG · PNG · WebP 등 · 최대 25MB</span></p>
         <div class="editing" hidden>
@@ -155,7 +159,7 @@
       <div class="memo">
         <span class="tape"></span>
         <p>이렇게 부탁해 보세요</p>
-        <blockquote><b>$little-crayon</b><br>이 케이크에 웃는 얼굴을 그려 줘.<br>하찮음은 90, 색감은 80으로!</blockquote>
+        <blockquote><b>$little-crayon</b><br>우리 강아지로 표정 스티커<br>네 컷을 만들어 줘!</blockquote>
         <canvas data-art="love" width="45" height="44" aria-hidden="true"></canvas>
       </div>
     </section>
@@ -177,6 +181,7 @@
       <li><b>색을 더해요.</b> 색감은 60%로 시작해요. 왼쪽 무지개를 누르면 기본 크레용 색으로, 오른쪽을 누르면 가장 알록달록하게 칠해요. 밑그림은 그대로예요.</li>
       <li><b>다시 그리기</b>를 누르면 같은 사진에서도 다른 그림이 나와요. 마음에 드는 그림은 먼저 저장해 주세요.</li>
       <li><b>그림을 눌러 바꿔요.</b> 빠진 부분이 있다면 ‘그릴 대상’에서 ‘사진 전체’를 고르세요. 주인공을 찾으면 배경을 빼거나 ‘웃는 얼굴’을 그릴 수도 있어요.</li>
+      <li><b>표정 스티커</b>를 누르면 강아지, 고양이, 새나 사물 하나로 네 가지 표정을 그려요. 하나씩 누르면 투명 PNG로 저장돼요. 동물을 못 찾았다면 그림 설정에서 종류를 골라 주세요.</li>
       <li><b>그림 저장하기</b>를 누르면 PNG 파일로 받아요. 그림의 긴 쪽은 최대 1,600픽셀이에요. 투명한 부분은 종이색으로 채워요.</li>
     </ol>
     <p class="note">사진은 서버로 보내지 않아요. 새로고침하면 작업이 사라지니 먼저 저장해 주세요.</p>
@@ -209,6 +214,43 @@
     <details><summary>꼬마손 스케치 생성 모델</summary><pre>__SKETCH_NOTE__</pre></details>
     <details><summary>DeepLab v3와 U²-NetP 모델 이용 조건</summary><pre>__MODEL_LICENSE__</pre></details>
     <button type="button" class="solid" data-close>닫기</button>
+  </dialog>
+
+  <dialog id="stickers" aria-labelledby="sticker-title" aria-describedby="sticker-tip">
+    <button type="button" class="close" aria-label="닫기" data-close><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+    <div class="sticker-heading">
+      <h2 id="sticker-title">표정 스티커</h2>
+      <select id="sticker-target" aria-label="스티커 주인공">
+        <option value="dog">강아지</option><option value="cat">고양이</option>
+        <option value="bird">새</option><option value="object">사물</option>
+      </select>
+    </div>
+    <div class="sticker-note">
+      <p id="sticker-tip">마음에 드는 스티커를 누르면 투명 PNG로 저장돼요.</p>
+      <p id="sticker-status" role="status"></p>
+    </div>
+    <div id="sticker-sheet" aria-busy="true">
+      <button type="button" data-reaction="wave" aria-label="안녕 스티커 저장" disabled>
+        <canvas width="800" height="800" aria-hidden="true"></canvas>
+        <span>안녕<svg class="icon" aria-hidden="true"><use href="#down"/></svg></span>
+      </button>
+      <button type="button" data-reaction="love" aria-label="좋아해 스티커 저장" disabled>
+        <canvas width="800" height="800" aria-hidden="true"></canvas>
+        <span>좋아해<svg class="icon" aria-hidden="true"><use href="#down"/></svg></span>
+      </button>
+      <button type="button" data-reaction="sleepy" aria-label="졸려 스티커 저장" disabled>
+        <canvas width="800" height="800" aria-hidden="true"></canvas>
+        <span>졸려<svg class="icon" aria-hidden="true"><use href="#down"/></svg></span>
+      </button>
+      <button type="button" data-reaction="wow" aria-label="깜짝 스티커 저장" disabled>
+        <canvas width="800" height="800" aria-hidden="true"></canvas>
+        <span>깜짝<svg class="icon" aria-hidden="true"><use href="#down"/></svg></span>
+      </button>
+    </div>
+    <div class="sticker-actions">
+      <button type="button" id="sticker-grid" class="outline" disabled>네 컷 PNG 저장</button>
+      <button type="button" id="sticker-zip" class="solid" disabled><svg class="icon" aria-hidden="true"><use href="#down"/></svg>4장 ZIP 저장</button>
+    </div>
   </dialog>
 
   <dialog id="compare" aria-label="그림 비교" aria-describedby="compare-tip">
@@ -298,6 +340,7 @@
   <script>/*IMAGINE*/</script>
   <script>/*ART*/</script>
   <script>/*COMPARE*/</script>
+  <script>/*STICKERS*/</script>
   <script>/*APP*/</script>
 </body>
 </html>

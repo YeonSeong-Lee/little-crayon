@@ -4,7 +4,8 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const path=require('node:path')
 const source=fs.readFileSync(path.join(__dirname,'../.agents/skills/little-crayon/assets/subject.js'),'utf8')
-const {foreground,settled,combine,segment,unsure,middle,closer}=new Function(source+'\nreturn LittleSubject')()()
+const {foreground,settled,combine,segment,unsure,middle,closer,needsOutlineLook,outlineInput,nameOutline}=
+  new Function(source+'\nreturn LittleSubject')()()
 const side=160, map=257
 
 // Fractions of the frame: left, top, width, height.
@@ -129,6 +130,35 @@ const corner=answer([[8,[0,.3,.12,.34]],[12,centre,2.5]])
 assert.ok(unsure(corner) && corner.subject===8)
 const both=closer(corner,answer([[12,[.3,.2,.5,.6]]]))
 assert.ok(both.full && both.labels===corner.labels,'The cat at the edge stays')
+
+// Overlapping class guesses without a confident name can belong to a single
+// coat. A second crop follows the foreground instead of the center of the photo.
+const uncertain=answer([[12,[.05,.2,.4,.6],3]])
+const off=mask([.05,.2,.2,.4])
+assert.ok(needsOutlineLook(uncertain,off))
+for(const first of [answer([]),{...uncertain,person:.1},{...uncertain,pet:.001},
+  {...uncertain,company:true,pair:true},both,answer([[8,centre],[12,[.65,.3,.3,.4]]])]) {
+  assert.ok(!needsOutlineLook(first,off))
+}
+assert.ok(!needsOutlineLook(uncertain,{...off,full:true}))
+assert.ok(!needsOutlineLook(uncertain,{...off,subject:12}))
+const view=outlineInput(photo,off)
+assert.equal(view.rgb.length,map*map*4)
+const centerPixel=128*map+128
+assert.equal(view.inside[centerPixel],1)
+assert.ok(Math.abs((view.rgb[4*centerPixel]+1)*127.5-30)<1)
+assert.ok(Math.abs((view.rgb[4*centerPixel+1]+1)*127.5-40)<1)
+assert.equal(view.inside[128],0)
+assert.ok(Math.abs(view.rgb[128*4])<.16,'Dim the background')
+const rect=[.15,.15,.7,.7], outlinePet=nameOutline(off,view.inside,answer([[12,rect]]))
+assert.equal(outlinePet.subject,12)
+assert.ok(outlinePet.labels.every((v,i)=>v===(off.labels[i]?12:0)))
+assert.equal(outlinePet.confidence,off.confidence)
+assert.equal(nameOutline(off,view.inside,{...answer([[12,rect]]),certainty:.92}),off)
+assert.deepEqual([outlinePet.source,outlinePet.coverage],['saliency',off.coverage])
+for(const boxes of [[[13,rect]],[[12,[0,0,.3,.4]]],[[12,centre]],[[12,rect],[15,[.7,.5,.3,.5]]]]) {
+  assert.equal(nameOutline(off,view.inside,answer(boxes)),off,'Keep the original outline if the crop disagrees')
+}
 
 // Which networks run, and in what order. The answers are drawn by hand.
 async function order(first,second,{milliseconds=10,outline=centre}={}) {
